@@ -10,7 +10,7 @@ import (
 	"runtime/debug"
 )
 
-var Version = "0.1.1"
+var Version = "0.1.2-dev"
 
 type Info struct {
 	Version          string `json:"version"`
