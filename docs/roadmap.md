@@ -1,6 +1,6 @@
 # Haepari roadmap
 
-Delivery targets: the historical v0.1.0 baseline and planned v0.1.1 EPIC-010, Design Revision 3.5. This file alone owns Haepari task identity, lifecycle status, recommended sequence and actual prerequisites. The tables below record current task and epic lifecycle states. The TASK-001 bootstrap is not a managed Job implementation or release acceptance.
+Delivery targets: the historical v0.1.0 baseline, v0.1.1 EPIC-010 and planned v0.1.2 EPIC-011, Design Revision 3.5. This file alone owns Haepari task identity, lifecycle status, recommended sequence and actual prerequisites. The tables below record current task and epic lifecycle states. The TASK-001 bootstrap is not a managed Job implementation or release acceptance.
 
 ## Execution policy
 
@@ -22,7 +22,7 @@ Lifecycle status vocabulary:
 
 Master selected this vocabulary normalization. Existing `Accepted` table entries are renamed to `Completed` with their original acceptance scope and candidate-specific limits preserved. This records no new implementation, verification or historical Epic approval; dated acceptance and ADR decision records retain their original wording.
 
-`Scope` separately marks selected delivery work (`Active`) or deferred work (`Deferred`). EPIC-001 through EPIC-009 retain their v0.1.0 scope; EPIC-010 targets v0.1.1. Adding active v0.1.1 work does not reopen historical acceptance or make it a v0.1.0 prerequisite.
+`Scope` separately marks selected delivery work (`Active`) or deferred work (`Deferred`). EPIC-001 through EPIC-009 retain their v0.1.0 scope; EPIC-010 targets v0.1.1; EPIC-011 targets v0.1.2. Adding active later-target work does not reopen historical acceptance or make it a prerequisite of an earlier target.
 
 ## Local development scope (Design Revision 3.5)
 
@@ -42,6 +42,7 @@ Master selected this vocabulary normalization. Existing `Accepted` table entries
 | [EPIC-007](roadmap/EPIC-007.md) | Release and Aquarium handoff | TASK-025 through TASK-028 | Active | Completed |
 | [EPIC-008](roadmap/EPIC-008.md) | Public external leases and linked segments | TASK-029 through TASK-032 | Deferred | Deferred |
 | [EPIC-010](roadmap/EPIC-010.md) | Separate development home and preserve one installation through relocation (v0.1.1) | TASK-040 through TASK-045 | Active | Completed |
+| [EPIC-011](roadmap/EPIC-011.md) | Publish a read-only observer contract with attribution and change detection (v0.1.2) | TASK-046 through TASK-052 | Active | Planned |
 
 Master approved EPIC-007 final closeout on 2026-10-20 after the common-test corrections. TASK-025 through TASK-028 retain their `Completed` status. Historical package and running-VM evidence remains bound to its recorded artifacts; the corrected package still requires its own qualification before release. This closeout neither records a new live observation nor authorizes installation or publication.
 
@@ -98,15 +99,27 @@ EPIC-009 Canonical Outcomes: [owned runner and collection contract](architecture
 | [TASK-043](roadmap/EPIC-010.md#task-043) | Implement installation-preserving relocation and rollback | TASK-042 | Active | Completed |
 | [TASK-044](roadmap/EPIC-010.md#task-044) | Qualify preservation, recovery and release packaging | TASK-041, TASK-043 | Active | Completed |
 | [TASK-045](roadmap/EPIC-010.md#task-045) | Prepare Aquarium adoption evidence and the cutover handoff | TASK-044 | Active | Completed |
+| [TASK-046](roadmap/EPIC-011.md#task-046) | Define the observer contract and attribution decisions | TASK-012, TASK-022, TASK-035, TASK-040 | Active | Planned |
+| [TASK-047](roadmap/EPIC-011.md#task-047) | Implement attribution on admissions and lock requests | TASK-046 | Active | Planned |
+| [TASK-048](roadmap/EPIC-011.md#task-048) | Expose attribution and active filters in read projections | TASK-047 | Active | Planned |
+| [TASK-049](roadmap/EPIC-011.md#task-049) | Implement the controller-wide change marker | TASK-046 | Active | Planned |
+| [TASK-050](roadmap/EPIC-011.md#task-050) | Publish the observer profile and enforce peer ownership | TASK-048, TASK-049 | Active | Planned |
+| [TASK-051](roadmap/EPIC-011.md#task-051) | Qualify observer compatibility, migration and the release candidate | TASK-050 | Active | Planned |
+| [TASK-052](roadmap/EPIC-011.md#task-052) | Deliver the observer consumer handoff | TASK-051 | Active | Planned |
 
 Release endpoint v0.1.0: TASK-028.
 Release endpoint v0.1.1: TASK-045.
+Release endpoint v0.1.2: TASK-052.
 
-Every other active task is an actual prerequisite of a later active task. Endpoints describe separate delivery targets, not a dependency from v0.1.0 publication to v0.1.1 work.
+Every other active task is an actual prerequisite of a later active task. Endpoints describe separate delivery targets, not a dependency from one target's publication to a later target's work.
 
 ## v0.1.1 home separation and Aquarium adoption
 
 EPIC-010 Canonical Outcomes: [home and relocation contract](contracts/home-and-relocation.md), [ADR-0023](architecture-decision-records/0023-home-separation-and-relocation.md), [development-home procedure](operations.md#independent-haepari-development-home), [relocation procedure](operations.md#v011-home-separation-and-relocation), [Aquarium adoption handoff](handoffs/v0.1.1-aquarium-adoption.md), and [verification criteria](verification.md). TASK-041 makes the isolated development home usable during this Epic; it does not migrate the shared installation. TASK-045 ends at compatibility evidence, rehearsal and cutover readiness before Haepari v0.1.1 publication. Actual shared-home relocation belongs to the later Aquarium v0.1.24 official adoption operation, after the released combination is verified. Neither Epic completion nor Haepari publication alone triggers that operation. No second Epic or actual host cutover Task is created here.
+
+## v0.1.2 cockpit observer contract
+
+EPIC-011 is planned work with [Detailed SOT](TODO-COCKPIT-OBSERVER-CONTRACT.md). It adds optional attribution on Job admissions and lock requests, bounded reads of current state, a controller-wide blocking change marker and a published read-only observer profile for a same-user peer. TASK-046 records the contract decisions and each additive delta to the frozen F1 surface before any implementation; the frozen Job, result and envelope schemas do not change. Every mutation stays local-only. TASK-052 ends at a complete consumer handoff before Haepari v0.1.2 publication; consumer adoption and any installed-controller change are outside Epic acceptance. Which installation an observer binds remains an open question for Master, recorded in the Detailed SOT.
 
 ## Contract freeze gates
 
@@ -124,7 +137,7 @@ After a gate, a change needs a recorded contract decision and a schema version c
 
 Historical real-UTM qualification tasks: TASK-016, TASK-038. These qualification records retain their candidate-bound backend and operating observations. TASK-034's accepted host probe and TASK-039's accepted native local caller cycle also remain historical; TASK-039 is not real-VM evidence.
 
-Current real-VM acceptance tasks: TASK-027, TASK-044. TASK-027 retains the v0.1.0 exact-package gate; TASK-044 owns the planned v0.1.1 exact-package small already-running single-VM loop. This declaration records required future evidence, not execution or renewed acceptance of historical results. Current real-VM prerequisite closure: TASK-027, TASK-028, TASK-044, TASK-045. Missing a due new observation blocks the corresponding target's acceptance and final handoff, not independent local development. TASK-028 may prepare its handoff locally but cannot deliver an accepted release before TASK-027.
+Current real-VM acceptance tasks: TASK-027, TASK-044, TASK-051. TASK-027 retains the v0.1.0 exact-package gate; TASK-044 retains the v0.1.1 exact-package small already-running single-VM loop; TASK-051 owns the planned v0.1.2 one. This declaration records required future evidence, not execution or renewed acceptance of historical results. Current real-VM prerequisite closure: TASK-027, TASK-028, TASK-044, TASK-045, TASK-051, TASK-052. Missing a due new observation blocks the corresponding target's acceptance and final handoff, not independent local development. TASK-028 may prepare its handoff locally but cannot deliver an accepted release before TASK-027.
 
 TASK-017–026 implement and verify their changed behavior locally or with fake/native guest fixtures; their acceptance requires no new live campaign. The accepted VM prerequisites remain valid while a VM is temporarily unavailable. An optional TASK-014 smoke or selected `make test-utm` rerun needs its own actual observations and cannot substitute for TASK-027. No task ID, actual prerequisite or lifecycle status changes with this distinction.
 
@@ -134,4 +147,4 @@ TASK-004 needs a macOS host but no VM. TASK-011 implements the development Launc
 
 TASK-033 proves a production-path submit/wait/result/reconnect local slice inside EPIC-001. TASK-035 adds advisory named locks on the same store and wait path. EPIC-003 hardens its scheduling, supervision and recovery without a second scheduler and ends at freeze gate F1. TASK-034 probed UTM automation before bootstrap; EPIC-004 then qualifies the VM adapter independently of EPIC-008 and ends at freeze gate F2. EPIC-009 restores and measures the ordinary VM loop and proves a small isolated caller cycle before EPIC-005, which delivers generic automatic/manual integration and ends at freeze gate F3. EPIC-007 supplies the exact Aquarium handoff; the Aquarium-side prerequisites are listed in [external requests](to-external.md). EPIC-008, TASK-029–032 and E01–E20 retain their IDs and design history for post-v0.1.0 re-entry, subject to B1/B2 closure.
 
-Totals: ten epics (nine active, one deferred); 45 tasks (41 active, four deferred).
+Totals: eleven epics (ten active, one deferred); 52 tasks (48 active, four deferred).

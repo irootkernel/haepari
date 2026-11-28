@@ -4,7 +4,7 @@
   "revision_date": "2026-10-12",
   "status": "implementation in progress; no product acceptance or release claimed",
   "counts": {
-    "package_files_excluding_manifest": 107,
+    "package_files_excluding_manifest": 109,
     "requirements": {
       "total": 87,
       "active": 64,
@@ -12,13 +12,13 @@
       "deferred": 17
     },
     "epics": {
-      "total": 10,
-      "active": 9,
+      "total": 11,
+      "active": 10,
       "deferred": 1
     },
     "tasks": {
-      "total": 45,
-      "active": 41,
+      "total": 52,
+      "active": 48,
       "deferred": 4
     },
     "adrs": {
@@ -32,20 +32,25 @@
       "consumer_owned": 7,
       "deferred_external": 20
     },
-    "markdown_documents": 91,
+    "markdown_documents": 93,
     "json_templates": 13,
     "producer_request_drafts": 9
   },
   "files": [
     {
       "path": "README.md",
-      "bytes": 21128,
-      "sha256": "c2ebf7831b03a8656aa238806e0f2aaf1210fdd2ef798b8aad3a16173b5bdb6e"
+      "bytes": 21787,
+      "sha256": "e1b1021d7654c1dcf7c4c33d1fc0f62cd55a5b011adac1c228b33caaed140614"
     },
     {
       "path": "REVISION-NOTES.md",
       "bytes": 17091,
       "sha256": "fb0ef4f265eef853bcc517eb8080819fc37e93f669ce546350b1b733562c5168"
+    },
+    {
+      "path": "TODO-COCKPIT-OBSERVER-CONTRACT.md",
+      "bytes": 21347,
+      "sha256": "4a9caa4cf06745d0d78b5a0861afc3453c00005d4478f16d739ff396c9648eb5"
     },
     {
       "path": "TODO-VM-OPERATIONAL-READINESS.md",
@@ -54,8 +59,8 @@
     },
     {
       "path": "TODO.md",
-      "bytes": 24717,
-      "sha256": "35a0ea7d3641c54fea62bec82cd6be618fe9e970e44ed1b15dc4004c4a2bfce9"
+      "bytes": 25054,
+      "sha256": "d100e699812fc8c733c7821aafe6d994197e2ed05fd7e5e186b05e29ce7806f8"
     },
     {
       "path": "aquarium-adoption.md",
@@ -189,8 +194,8 @@
     },
     {
       "path": "checks.json",
-      "bytes": 2073,
-      "sha256": "4c05f1c8881f22524110365558c53236744ae55ee63f70ba2400779c8c144a85"
+      "bytes": 2146,
+      "sha256": "be3de5627defceda266439cd9b91ab44e40b67dbfb616e5588f59d9e9cf9294b"
     },
     {
       "path": "contracts/artifact-and-profile.md",
@@ -349,8 +354,8 @@
     },
     {
       "path": "package-validation.md",
-      "bytes": 9505,
-      "sha256": "450777ff1fb00f0a76e8c20625f36b40d6d44938637913876f45f4eb8b54d82e"
+      "bytes": 10065,
+      "sha256": "e320c918538a158a3a89a4a2046f1f355865cb0914322a24329f96fb47c02ef3"
     },
     {
       "path": "records/TASK-004-macos-supervision.md",
@@ -449,8 +454,8 @@
     },
     {
       "path": "roadmap.md",
-      "bytes": 19777,
-      "sha256": "b4321f91deee6319b3d540a95d38a833f46616aa8e10a2b72234ea7109348fbe"
+      "bytes": 21875,
+      "sha256": "456a34d4e5030cd642c98cd5fafb37500ee3553bd451ff046f35c7a6e7c1ab46"
     },
     {
       "path": "roadmap/EPIC-001.md",
@@ -501,6 +506,11 @@
       "path": "roadmap/EPIC-010.md",
       "bytes": 7884,
       "sha256": "fe8ce987e8d0bd86e1afeef212bf26de8042a4de7766d7580df09e475dd7583e"
+    },
+    {
+      "path": "roadmap/EPIC-011.md",
+      "bytes": 8981,
+      "sha256": "4985cf2f70bc46237e9af3a6b78f4a5e76bf8d6e68ac5280969f29cb990b097a"
     },
     {
       "path": "rollout-requests/01-podway.md",
