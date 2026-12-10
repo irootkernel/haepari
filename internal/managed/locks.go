@@ -472,8 +472,17 @@ func storedLockReceiptTx(tx *sql.Tx, r LockRequest, acquire bool) (LockReceipt, 
 	return receipt, err
 }
 func (l *Ledger) AcquireLock(q LockAcquireRequest, installationID string, chain ParentChain) (LockReply, error) {
+	return l.AcquireLockWithContextRefs(q, nil, installationID, chain)
+}
+
+// AcquireLockWithContextRefs keeps the four-field request digest unchanged and
+// records optional references only with a new request; replay keeps the first.
+func (l *Ledger) AcquireLockWithContextRefs(q LockAcquireRequest, refs []string, installationID string, chain ParentChain) (LockReply, error) {
 	if !identifier.MatchString(q.LockID) || !ValidRequestKey(q.RequestKey) || strings.TrimSpace(q.Holder) == "" || len(q.Holder) > 512 || (q.QueueSeconds != nil && !validLockSeconds(*q.QueueSeconds)) || !identifier.MatchString(installationID) {
 		return LockReply{}, ErrInvalid
+	}
+	if err := ValidateContextRefs(refs); err != nil {
+		return LockReply{}, err
 	}
 	if err := chain.Validate(); err != nil {
 		return LockReply{}, err
@@ -553,6 +562,9 @@ func (l *Ledger) AcquireLock(q LockAcquireRequest, installationID string, chain 
 	}
 	result, err := tx.Exec(`INSERT INTO managed_lock_requests(request_id,lock_id,request_key,digest,state,request_json) VALUES(?,?,?,?,'queued',?)`, id, q.LockID, q.RequestKey, digest, raw)
 	if err != nil {
+		return LockReply{}, err
+	}
+	if err := insertContextRefsTx(tx, "lock", id, refs); err != nil {
 		return LockReply{}, err
 	}
 	r.Sequence, err = result.LastInsertId()

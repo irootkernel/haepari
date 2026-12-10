@@ -29,6 +29,7 @@ func lockCommand(args []string, stdout, stderr io.Writer) int {
 	jsonFlag := flags.Bool("json", false, "JSON response")
 	var key, holder, reason *string
 	var queue *int64
+	var contextRefs contextRefFlag
 	var wait, force *bool
 	var timeout *time.Duration
 	switch action {
@@ -38,6 +39,7 @@ func lockCommand(args []string, stdout, stderr io.Writer) int {
 		queue = flags.Int64("queue-seconds", 0, "optional queue deadline")
 		wait = flags.Bool("wait", false, "wait for grant")
 		timeout = flags.Duration("timeout", 5*time.Minute, "caller wait deadline")
+		flags.Var(&contextRefs, "context-ref", "optional context reference, repeatable up to 16 times")
 	case "wait":
 		timeout = flags.Duration("timeout", 5*time.Minute, "caller wait deadline")
 	case "release", "cancel":
@@ -65,6 +67,11 @@ func lockCommand(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "acquire requires --request-key, --holder and a positive optional --queue-seconds")
 		return 2
 	}
+	explicit, err := explicitContextRefs(contextRefs)
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 2
+	}
 	if force != nil && ((*force && *reason == "") || (!*force && *reason != "")) {
 		fmt.Fprintln(stderr, "--force requires --reason; reason is only for force actions")
 		return 2
@@ -78,10 +85,18 @@ func lockCommand(args []string, stdout, stderr io.Writer) int {
 	defer stop()
 	var reply managed.LockReply
 	var envelope client.Envelope
-	var err error
 	switch action {
 	case "acquire":
-		reply, envelope, err = c.AcquireLock(ctx, managed.LockAcquireRequest{LockID: id, RequestKey: *key, Holder: *holder, QueueSeconds: queueSeconds})
+		// Without advisory-lock/v1 no refs are resolved, so the existing
+		// advisory refusal stays byte-identical and no ambient line is written.
+		var refs []string
+		if c.Supports("advisory-lock/v1") {
+			if code := gateExplicitContextRefs(c, explicit, stderr); code != 0 {
+				return code
+			}
+			refs = sendContextRefs(c, explicit, readAmbientContext(os.LookupEnv), stderr)
+		}
+		reply, envelope, err = c.AcquireLockWithContextRefs(ctx, managed.LockAcquireRequest{LockID: id, RequestKey: *key, Holder: *holder, QueueSeconds: queueSeconds}, refs)
 		if err == nil && *wait && reply.Current.State == "queued" {
 			reply, envelope, err = c.WaitLock(ctx, reply.Current.RequestID, *timeout)
 		}

@@ -22,7 +22,7 @@ func RelocationObservation(tx *sql.Tx, oldRoot string) (string, error) {
 	if err := tx.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
 		return "", err
 	}
-	if version < 6 || version > 13 {
+	if version < 6 || version > 14 {
 		return "", ErrUnsupported
 	}
 	var unsupported int
@@ -35,7 +35,7 @@ func RelocationObservation(tx *sql.Tx, oldRoot string) (string, error) {
 	checks := []struct {
 		since int
 		check func(*sql.Tx) error
-	}{{1, func(t *sql.Tx) error { return checkBaseSchemaTx(t, version) }}, {5, checkSchedulingSchemaTx}, {6, checkCancellationSchemaTx}, {6, checkClientSchemaTx}, {7, checkLockSchemaTx}, {8, checkRunnerSchemaTx}, {9, checkRetentionSchemaTx}, {10, checkManualSchemaTx}, {11, checkEffectiveConfigSchemaTx}, {12, checkJobBoundsSchemaTx}, {13, checkEvidenceBudgetSchemaTx}}
+	}{{1, func(t *sql.Tx) error { return checkBaseSchemaTx(t, version) }}, {5, checkSchedulingSchemaTx}, {6, checkCancellationSchemaTx}, {6, checkClientSchemaTx}, {7, checkLockSchemaTx}, {8, checkRunnerSchemaTx}, {9, checkRetentionSchemaTx}, {10, checkManualSchemaTx}, {11, checkEffectiveConfigSchemaTx}, {12, checkJobBoundsSchemaTx}, {13, checkEvidenceBudgetSchemaTx}, {14, checkContextRefsSchemaTx}}
 	for _, c := range checks {
 		if version >= c.since {
 			if err := c.check(tx); err != nil {
@@ -43,7 +43,7 @@ func RelocationObservation(tx *sql.Tx, oldRoot string) (string, error) {
 			}
 		}
 	}
-	identities := []string{"managed-initial-v1", "managed-observation-v2", "sealed-job-input-v3", "durable-admissions-v4", "managed-scheduling-v5", "durable-client-v6", "advisory-lock-v7", "independent-runner-receipts-v8", "evidence-retention-v9", "durable-manual-sessions-v10", "effective-config-v11", "job-bounds-v12", "evidence-recovery-budget-v13"}
+	identities := []string{"managed-initial-v1", "managed-observation-v2", "sealed-job-input-v3", "durable-admissions-v4", "managed-scheduling-v5", "durable-client-v6", "advisory-lock-v7", "independent-runner-receipts-v8", "evidence-retention-v9", "durable-manual-sessions-v10", "effective-config-v11", "job-bounds-v12", "evidence-recovery-budget-v13", "context-refs-v14"}
 	rows, err := tx.Query("SELECT version,identity FROM schema_migrations ORDER BY version")
 	if err != nil {
 		return "", err
@@ -238,7 +238,7 @@ func RelocationObservation(tx *sql.Tx, oldRoot string) (string, error) {
 	// Unrecognized tables are durable state whose lifecycle this binary cannot
 	// classify. SQLite's own sequence table is retained in the logical digest.
 	allowed := map[string]bool{}
-	for _, name := range strings.Fields("schema_migrations sqlite_sequence managed_resources managed_admissions managed_jobs managed_events managed_event_owners managed_event_progress managed_mutations managed_job_inputs managed_runs managed_power_transitions managed_no_effect_observations managed_availability_receipts managed_parent_context managed_parent_nonces managed_queue_blockers managed_vm_observations managed_power_progress managed_cancellations managed_cancel_edges managed_local_outcomes managed_installation managed_lock_requests managed_lock_slots managed_lock_clock managed_lock_discontinuities managed_runner_receipts managed_purges managed_evidence_recovery managed_manual_sessions managed_effective_config managed_config_audits managed_job_bounds") {
+	for _, name := range strings.Fields("schema_migrations sqlite_sequence managed_resources managed_admissions managed_jobs managed_events managed_event_owners managed_event_progress managed_mutations managed_job_inputs managed_runs managed_power_transitions managed_no_effect_observations managed_availability_receipts managed_parent_context managed_parent_nonces managed_queue_blockers managed_vm_observations managed_power_progress managed_cancellations managed_cancel_edges managed_local_outcomes managed_installation managed_lock_requests managed_lock_slots managed_lock_clock managed_lock_discontinuities managed_runner_receipts managed_purges managed_evidence_recovery managed_manual_sessions managed_effective_config managed_config_audits managed_job_bounds managed_context_refs") {
 		allowed[name] = true
 	}
 	rows, err = tx.Query("SELECT name FROM sqlite_schema WHERE type='table'")

@@ -14,19 +14,40 @@ import (
 
 var ErrLockGrantContext = errors.New("invalid inherited advisory grant")
 
-func (c *Client) requireAdvisoryLock() error {
-	if !slices.Contains(c.Hello.Capabilities, "advisory-lock/v1") {
-		return &Issue{Code: "UNSUPPORTED", Message: "The selected controller did not advertise advisory-lock/v1.", Retry: "none"}
+// Supports reports whether the connected controller advertised a capability.
+func (c *Client) Supports(name string) bool { return slices.Contains(c.Hello.Capabilities, name) }
+
+func (c *Client) requireCapability(name string) error {
+	if !c.Supports(name) {
+		return &Issue{Code: "UNSUPPORTED", Message: "The selected controller did not advertise " + name + ".", Retry: "none"}
 	}
 	return nil
 }
+func (c *Client) requireAdvisoryLock() error { return c.requireCapability("advisory-lock/v1") }
 
 func (c *Client) AcquireLock(ctx context.Context, q managed.LockAcquireRequest) (managed.LockReply, Envelope, error) {
+	return c.AcquireLockWithContextRefs(ctx, q, nil)
+}
+
+// AcquireLockWithContextRefs sends refs beside the four digest fields. The
+// advisory-lock check comes first, so its refusal is unchanged; without refs
+// the body bytes equal AcquireLock's.
+func (c *Client) AcquireLockWithContextRefs(ctx context.Context, q managed.LockAcquireRequest, refs []string) (managed.LockReply, Envelope, error) {
 	var reply managed.LockReply
 	if err := c.requireAdvisoryLock(); err != nil {
 		return reply, Envelope{}, err
 	}
-	env, err := c.call(ctx, "POST", "/v1/locks/acquire", q, &reply)
+	var body any = q
+	if len(refs) > 0 {
+		if err := c.requireCapability(managed.ContextRefsCapability); err != nil {
+			return reply, Envelope{}, err
+		}
+		body = struct {
+			managed.LockAcquireRequest
+			ContextRefs []string `json:"context_refs,omitempty"`
+		}{q, refs}
+	}
+	env, err := c.call(ctx, "POST", "/v1/locks/acquire", body, &reply)
 	return reply, env, err
 }
 func (c *Client) WaitLock(ctx context.Context, id string, timeout time.Duration) (managed.LockReply, Envelope, error) {

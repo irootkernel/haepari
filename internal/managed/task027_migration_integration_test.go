@@ -51,7 +51,7 @@ var _ = ginkgo.Describe("Task027RecoveryBudgetMigration", ginkgo.Label("integrat
 		gomega.Expect(err).NotTo(gomega.HaveOccurred())
 		var version int
 		gomega.Expect(db.QueryRow(`PRAGMA user_version`).Scan(&version)).To(gomega.Succeed())
-		gomega.Expect(version).To(gomega.Equal(13))
+		gomega.Expect(version).To(gomega.Equal(14))
 		for _, old := range saved {
 			var a, b []byte
 			gomega.Expect(db.QueryRow(`SELECT request_json,receipt_json FROM managed_evidence_recovery WHERE mutation_key=?`, old.intent.MutationKey).Scan(&a, &b)).To(gomega.Succeed())
@@ -83,7 +83,7 @@ var _ = ginkgo.Describe("Task027RecoveryBudgetMigration", ginkgo.Label("integrat
 		}
 	})
 
-	for _, corruption := range []string{"wrong-13", "missing-13", "future-14", "wrong-marker-before-migration"} {
+	for _, corruption := range []string{"wrong-13", "missing-13", "future-15", "wrong-marker-before-migration"} {
 		corruption := corruption
 		ginkgo.It("refuses "+corruption+" without partial schema changes", func() {
 			db, _ := openLedger(ginkgo.GinkgoT(), filepath.Join(ginkgo.GinkgoT().TempDir(), "state.sqlite"), 1)
@@ -96,8 +96,8 @@ var _ = ginkgo.Describe("Task027RecoveryBudgetMigration", ginkgo.Label("integrat
 				_, err := db.Exec(`DELETE FROM schema_migrations WHERE version=13`)
 				gomega.Expect(err).NotTo(gomega.HaveOccurred())
 			}
-			if corruption == "future-14" {
-				_, err := db.Exec(`PRAGMA user_version=14`)
+			if corruption == "future-15" {
+				_, err := db.Exec(`PRAGMA user_version=15`)
 				gomega.Expect(err).NotTo(gomega.HaveOccurred())
 			}
 			if corruption == "wrong-marker-before-migration" {

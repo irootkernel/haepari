@@ -15,6 +15,9 @@ func TestMain(m *testing.M) {
 	if os.Getenv("HAEPARI_TEST_DAEMON") == "1" {
 		os.Exit(run([]string{"daemon", "run"}, os.Stdout, os.Stderr))
 	}
+	// Specs that need AQUARIUM_CONTEXT set it themselves; an inherited value
+	// must not change any other spec's output.
+	os.Unsetenv("AQUARIUM_CONTEXT")
 	os.Exit(m.Run())
 }
 

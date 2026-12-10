@@ -207,12 +207,19 @@ func (s *runtimeServer) routes() http.Handler {
 		mux.ServeHTTP(w, r)
 	})
 }
+
+// maxSubmitBody adds room on POST /v1/jobs for up to 16 context references
+// of 256 bytes each; every other route keeps the decodeBody limit.
+const maxSubmitBody = 1<<20 + 12288
+
 func decodeBody(r *http.Request, target any) error {
-	defer r.Body.Close()
 	// The CLI accepts a 1 MiB spec. Leave room for the JSON envelope and
 	// bounded request key, and reject any bytes beyond the complete limit.
-	const maxBody = 1<<20 + 4096
-	encoded, err := io.ReadAll(io.LimitReader(r.Body, maxBody+1))
+	return decodeBodyWithin(r, target, 1<<20+4096)
+}
+func decodeBodyWithin(r *http.Request, target any, maxBody int) error {
+	defer r.Body.Close()
+	encoded, err := io.ReadAll(io.LimitReader(r.Body, int64(maxBody)+1))
 	if err != nil || len(encoded) > maxBody {
 		return managed.ErrInvalid
 	}
@@ -287,10 +294,18 @@ func (s *runtimeServer) submit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var input struct {
-		Spec       json.RawMessage `json:"spec"`
-		RequestKey string          `json:"request_key"`
+		Spec        json.RawMessage `json:"spec"`
+		RequestKey  string          `json:"request_key"`
+		ContextRefs json.RawMessage `json:"context_refs"`
 	}
-	if err := decodeBody(r, &input); err != nil {
+	if err := decodeBodyWithin(r, &input, maxSubmitBody); err != nil {
+		reject(w, "submit", err)
+		return
+	}
+	// Malformed references are refused before the key is looked up, so they
+	// never return or consume an existing admission.
+	contextRefs, err := managed.DecodeContextRefs(input.ContextRefs)
+	if err != nil {
 		reject(w, "submit", err)
 		return
 	}
@@ -409,7 +424,7 @@ func (s *runtimeServer) submit(w http.ResponseWriter, r *http.Request) {
 		reject(w, "submit", err)
 		return
 	}
-	receipt, err := s.ledger.AdmitWithParent(input.Spec, job.Input.InventoryDigest, sealed.ObjectID, inventory, input.RequestKey, jobID, s.installationID(), chain)
+	receipt, err := s.ledger.AdmitWithContextRefs(input.Spec, job.Input.InventoryDigest, sealed.ObjectID, inventory, input.RequestKey, jobID, s.installationID(), chain, contextRefs)
 	if err != nil {
 		reject(w, "submit", err)
 		return

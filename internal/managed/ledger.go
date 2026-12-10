@@ -340,7 +340,7 @@ func NewLedger(db *sql.DB, globalLimit int) (*Ledger, error) {
 	if err := tx.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil {
 		return nil, err
 	}
-	if version > 13 {
+	if version > 14 {
 		return nil, fmt.Errorf("%w: managed store version %d", ErrUnsupported, version)
 	}
 	if err := checkBaseSchemaTx(tx, version); err != nil {
@@ -388,6 +388,11 @@ func NewLedger(db *sql.DB, globalLimit int) (*Ledger, error) {
 	}
 	if version >= 13 {
 		if err := checkEvidenceBudgetSchemaTx(tx); err != nil {
+			return nil, err
+		}
+	}
+	if version >= 14 {
+		if err := checkContextRefsSchemaTx(tx); err != nil {
 			return nil, err
 		}
 	}
@@ -465,6 +470,9 @@ func NewLedger(db *sql.DB, globalLimit int) (*Ledger, error) {
 		return nil, err
 	}
 	if err := initEvidenceBudgetTx(tx, version); err != nil {
+		return nil, err
+	}
+	if err := initContextRefsTx(tx, version); err != nil {
 		return nil, err
 	}
 	if err := tx.Commit(); err != nil {
@@ -604,6 +612,16 @@ func (l *Ledger) AdmitSealedInventory(data []byte, sealedDigest, objectID string
 }
 
 func (l *Ledger) AdmitWithParent(data []byte, sealedDigest, objectID string, inventory []byte, requestKey, jobID, installationID string, chain ParentChain) (Receipt, error) {
+	return l.AdmitWithContextRefs(data, sealedDigest, objectID, inventory, requestKey, jobID, installationID, chain, nil)
+}
+
+// AdmitWithContextRefs records optional context references in the creating
+// transaction only. A known key returns its original receipt before the insert,
+// so the first recorded value (or its absence) wins on replay.
+func (l *Ledger) AdmitWithContextRefs(data []byte, sealedDigest, objectID string, inventory []byte, requestKey, jobID, installationID string, chain ParentChain, refs []string) (Receipt, error) {
+	if err := ValidateContextRefs(refs); err != nil {
+		return Receipt{}, err
+	}
 	if err := admissionParentCapacity(installationID, jobID, chain); err != nil {
 		return Receipt{}, err
 	}
@@ -708,6 +726,9 @@ func (l *Ledger) AdmitWithParent(data []byte, sealedDigest, objectID string, inv
 		return Receipt{}, err
 	}
 	if _, err := tx.Exec(`INSERT INTO managed_job_inputs(job_id,sealed_digest,object_id) VALUES(?,?,?)`, jobID, sealedDigest, objectID); err != nil {
+		return Receipt{}, err
+	}
+	if err := insertContextRefsTx(tx, "job", jobID, refs); err != nil {
 		return Receipt{}, err
 	}
 	if _, err := addEvent(tx, jobID, "admitted", map[string]any{"resource_id": job.ResourceID, "submitted_digest": digest}); err != nil {

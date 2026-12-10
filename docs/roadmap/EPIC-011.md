@@ -39,21 +39,21 @@ Requirement coverage: HP-REQ-088.
 
 #### Implement
 
-- [ ] Accept optional context references beside the canonical Job submission and lock acquisition, store them outside both identity digests, and keep the first recorded value on replay.
-- [ ] Add the explicit CLI option and the ambient read in the short-lived CLI only, with the selected merge order, bounds, refusals and diagnostics.
-- [ ] Gate the new request field on the advertised capability, and migrate the private store without inventing references for existing records.
+- [x] Accept optional context references beside the canonical Job submission and lock acquisition, store them outside both identity digests, and keep the first recorded value on replay.
+- [x] Add the explicit CLI option and the ambient read in the short-lived CLI only, with the selected merge order, bounds, refusals and diagnostics.
+- [x] Gate the new request field on the advertised capability, and migrate the private store without inventing references for existing records.
 
 #### Do not
 
-- [ ] Do not change a deduplication or payload digest, read ambient context in the controller or runner, pass an inherited value to a workload, or take a scheduling or authorization decision from a reference.
+- [x] Do not change a deduplication or payload digest, read ambient context in the controller or runner, pass an inherited value to a workload, or take a scheduling or authorization decision from a reference.
 
 #### Verify
 
-- [ ] Verify replay with different, missing and reordered references, unchanged digests and saved-key recovery, both client/controller version directions, malformed and overflowing input, and migration from the prior schema.
+- [x] Verify replay with different, missing and reordered references, unchanged digests and saved-key recovery, both client/controller version directions, malformed and overflowing input, and migration from the prior schema.
 
 #### Done when
 
-- [ ] Attribution is recorded under the complete contract, and requests without references behave exactly as before.
+- [x] Attribution is recorded under the complete contract, and requests without references behave exactly as before.
 
 ## TASK-048
 

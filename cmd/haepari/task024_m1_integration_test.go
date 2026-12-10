@@ -348,6 +348,8 @@ func task024SeedCandidate(parent, name string, version int, trigger bool) task02
 	gomega.Expect(err).NotTo(gomega.HaveOccurred())
 	gomega.Expect(installation).To(gomega.Equal("task024-candidate"))
 	if version == 11 {
+		_, err = db.Exec(`DROP INDEX managed_jobs_unfinished; DROP INDEX managed_lock_requests_active; DROP TABLE managed_context_refs`)
+		gomega.Expect(err).NotTo(gomega.HaveOccurred())
 		_, err = db.Exec(`DROP TABLE managed_job_bounds`)
 		gomega.Expect(err).NotTo(gomega.HaveOccurred())
 		_, err = db.Exec(`DELETE FROM schema_migrations WHERE version>=12`)
@@ -355,8 +357,8 @@ func task024SeedCandidate(parent, name string, version int, trigger bool) task02
 		_, err = db.Exec(`PRAGMA user_version=11`)
 		gomega.Expect(err).NotTo(gomega.HaveOccurred())
 	}
-	if version == 14 {
-		_, err = db.Exec(`PRAGMA user_version=14`)
+	if version == 15 {
+		_, err = db.Exec(`PRAGMA user_version=15`)
 		gomega.Expect(err).NotTo(gomega.HaveOccurred())
 	}
 	seed := task024Seed{root: root, installationID: installation, version: version, jobID: admitted.JobID}
@@ -445,6 +447,7 @@ func task024ExpectCandidate(path string, seed task024Seed, version int, migrated
 	if migrated {
 		gomega.Expect(migrations).To(gomega.ContainSubstring("12:job-bounds-v12"))
 		gomega.Expect(migrations).To(gomega.ContainSubstring("13:evidence-recovery-budget-v13"))
+		gomega.Expect(migrations).To(gomega.ContainSubstring("14:context-refs-v14"))
 		return
 	}
 	gomega.Expect(migrations).To(gomega.Equal(seed.migrations))
@@ -726,7 +729,7 @@ var _ = ginkgo.Describe("Task024M1 isolation", ginkgo.Label("integration"), func
 		migrator := task024StartDaemon(migrated.root.Path, filepath.Join(parent, "migrate.log"))
 		daemons = append(daemons, migrator)
 		migrator.waitSocket(migrated.root.SocketPath)
-		task024ExpectCandidate(migrated.root.DBPath, migrated, 13, true)
+		task024ExpectCandidate(migrated.root.DBPath, migrated, 14, true)
 		task024ExpectCanary(canary, daemon, saved)
 		migrator.stopOwned()
 
@@ -745,7 +748,7 @@ var _ = ginkgo.Describe("Task024M1 isolation", ginkgo.Label("integration"), func
 		restart := task024StartDaemon(fault.root.Path, filepath.Join(parent, "fault-restart.log"))
 		daemons = append(daemons, restart)
 		restart.waitSocket(fault.root.SocketPath)
-		task024ExpectCandidate(fault.root.DBPath, fault, 13, true)
+		task024ExpectCandidate(fault.root.DBPath, fault, 14, true)
 		task024ExpectCanary(canary, daemon, saved)
 		restart.stopOwned()
 
@@ -755,13 +758,13 @@ var _ = ginkgo.Describe("Task024M1 isolation", ginkgo.Label("integration"), func
 		gomega.Expect(owned.output()).To(gomega.ContainSubstring("owned by another controller"))
 		task024ExpectCanary(canary, daemon, saved)
 
-		newer := task024SeedCandidate(parent, "toonew", 14, false)
+		newer := task024SeedCandidate(parent, "toonew", 15, false)
 		candidates = append(candidates, newer)
 		newerDaemon := task024StartDaemon(newer.root.Path, filepath.Join(parent, "toonew.log"))
 		daemons = append(daemons, newerDaemon)
 		gomega.Expect(newerDaemon.waitExit(20 * time.Second)).To(gomega.Equal(6))
 		gomega.Expect(newerDaemon.output()).To(gomega.ContainSubstring("UNSUPPORTED"))
-		task024ExpectCandidate(newer.root.DBPath, newer, 14, false)
+		task024ExpectCandidate(newer.root.DBPath, newer, 15, false)
 		task024ExpectCanary(canary, daemon, saved)
 	})
 })

@@ -36,10 +36,27 @@ func sendLock(w http.ResponseWriter, op string, data any) {
 	_, _ = w.Write(append(raw, '\n'))
 }
 
+// lockAcquireBody lists its fields explicitly: decodeLockJSON closes the key
+// set by reflecting over these tags, which an embedded struct would hide.
+// context_refs stays outside managed.LockAcquireRequest and its digest.
+type lockAcquireBody struct {
+	LockID       string          `json:"lock_id"`
+	RequestKey   string          `json:"request_key"`
+	Holder       string          `json:"holder"`
+	QueueSeconds *int64          `json:"queue_seconds,omitempty"`
+	ContextRefs  json.RawMessage `json:"context_refs"`
+}
+
 func (s *runtimeServer) lockAcquire(w http.ResponseWriter, r *http.Request) {
 	const op = "lock.acquire"
-	var q managed.LockAcquireRequest
-	if err := decodeLockBody(r, &q); err != nil {
+	var body lockAcquireBody
+	if err := decodeLockBody(r, &body); err != nil {
+		reject(w, op, err)
+		return
+	}
+	q := managed.LockAcquireRequest{LockID: body.LockID, RequestKey: body.RequestKey, Holder: body.Holder, QueueSeconds: body.QueueSeconds}
+	refs, err := managed.DecodeContextRefs(body.ContextRefs)
+	if err != nil {
 		reject(w, op, err)
 		return
 	}
@@ -72,7 +89,7 @@ func (s *runtimeServer) lockAcquire(w http.ResponseWriter, r *http.Request) {
 		reject(w, op, err)
 		return
 	}
-	reply, err := s.ledger.AcquireLock(q, s.installationID(), chain)
+	reply, err := s.ledger.AcquireLockWithContextRefs(q, refs, s.installationID(), chain)
 	if err != nil {
 		reject(w, op, err)
 		return

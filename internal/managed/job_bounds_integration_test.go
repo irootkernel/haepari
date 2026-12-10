@@ -233,15 +233,17 @@ var _ = ginkgo.Describe("JobBoundsSchema12", ginkgo.Label("integration"), func()
 		db, ledger = openLedger(t, path, 2)
 		defer db.Close()
 		var version int
-		var schema11, schema12, schema13 string
+		var schema11, schema12, schema13, schema14 string
 		gomega.Expect(db.QueryRow(`PRAGMA user_version`).Scan(&version)).To(gomega.Succeed())
-		gomega.Expect(version).To(gomega.Equal(13))
+		gomega.Expect(version).To(gomega.Equal(14))
 		gomega.Expect(db.QueryRow(`SELECT identity FROM schema_migrations WHERE version=11`).Scan(&schema11)).To(gomega.Succeed())
 		gomega.Expect(schema11).To(gomega.Equal("effective-config-v11"))
 		gomega.Expect(db.QueryRow(`SELECT identity FROM schema_migrations WHERE version=12`).Scan(&schema12)).To(gomega.Succeed())
 		gomega.Expect(schema12).To(gomega.Equal("job-bounds-v12"))
 		gomega.Expect(db.QueryRow(`SELECT identity FROM schema_migrations WHERE version=13`).Scan(&schema13)).To(gomega.Succeed())
 		gomega.Expect(schema13).To(gomega.Equal("evidence-recovery-budget-v13"))
+		gomega.Expect(db.QueryRow(`SELECT identity FROM schema_migrations WHERE version=14`).Scan(&schema14)).To(gomega.Succeed())
+		gomega.Expect(schema14).To(gomega.Equal("context-refs-v14"))
 		var gotSpec []byte
 		var gotAt, gotDeadline int64
 		var gotState, gotKey, source string
@@ -311,7 +313,7 @@ var _ = ginkgo.Describe("JobBoundsSchema12", ginkgo.Label("integration"), func()
 		gomega.Expect(occupancy).To(gomega.BeZero())
 	})
 
-	ginkgo.It("refuses a store newer than schema 13 before mutation", func() {
+	ginkgo.It("refuses a store newer than schema 14 before mutation", func() {
 		t := ginkgo.GinkgoT()
 		path := t.TempDir() + "/state.sqlite"
 		db, ledger := openLedger(t, path, 2)
@@ -320,7 +322,7 @@ var _ = ginkgo.Describe("JobBoundsSchema12", ginkgo.Label("integration"), func()
 		const schemaQuery = `SELECT COALESCE(group_concat(sql, ';'),'') FROM (SELECT sql FROM sqlite_schema ORDER BY type,name)`
 		var schemaBefore string
 		gomega.Expect(db.QueryRow(schemaQuery).Scan(&schemaBefore)).To(gomega.Succeed())
-		_, err := db.Exec(`PRAGMA user_version=14`)
+		_, err := db.Exec(`PRAGMA user_version=15`)
 		gomega.Expect(err).NotTo(gomega.HaveOccurred())
 		gomega.Expect(db.Close()).To(gomega.Succeed())
 		db, err = sqlite.Open(path)
@@ -331,7 +333,7 @@ var _ = ginkgo.Describe("JobBoundsSchema12", ginkgo.Label("integration"), func()
 		var version int
 		var schemaAfter string
 		gomega.Expect(db.QueryRow(`PRAGMA user_version`).Scan(&version)).To(gomega.Succeed())
-		gomega.Expect(version).To(gomega.Equal(14))
+		gomega.Expect(version).To(gomega.Equal(15))
 		gomega.Expect(countQuery(db, `SELECT COUNT(*) FROM schema_migrations`)).To(gomega.Equal(before))
 		gomega.Expect(db.QueryRow(schemaQuery).Scan(&schemaAfter)).To(gomega.Succeed())
 		gomega.Expect(schemaAfter).To(gomega.Equal(schemaBefore))

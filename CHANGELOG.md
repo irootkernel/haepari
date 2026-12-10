@@ -2,6 +2,10 @@
 
 ## v0.1.2 - Unreleased
 
+### Added
+
+- Record optional context references on Job submissions and lock acquisitions through repeatable `--context-ref` and the CLI-only `AQUARIUM_CONTEXT`, gated on `attribution/v1`, outside every identity digest and first-writer-wins on replay. Storage migrates to private schema 14; earlier releases refuse the migrated store, so keep a backup before upgrading if a downgrade may be needed.
+
 ## v0.1.1 - 2026-11-18
 
 ### Added

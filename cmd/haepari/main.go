@@ -263,6 +263,13 @@ func clientFailure(w, stderr io.Writer, envelope client.Envelope, err error) int
 	}
 	return 6
 }
+
+// capabilityRefusal reports a capability the selected controller did not
+// advertise, as the client issue does: stderr only, no stdout, exit 2.
+func capabilityRefusal(stderr io.Writer, name string) int {
+	fmt.Fprintf(stderr, "UNSUPPORTED: The selected controller did not advertise %s.\n", name)
+	return 2
+}
 func readSpec(name string) ([]byte, error) {
 	if name == "" {
 		return nil, fmt.Errorf("spec file required")
@@ -310,6 +317,8 @@ func submit(args []string, stdout, stderr io.Writer, blocking bool) int {
 	path := flags.String("spec", "", "job spec")
 	key := flags.String("request-key", "", "persisted request key: 1-128 ASCII alphanumeric, dot, underscore or dash; starts alphanumeric")
 	jsonFlag := flags.Bool("json", false, "JSON response")
+	var contextRefs contextRefFlag
+	flags.Var(&contextRefs, "context-ref", "optional context reference, repeatable up to 16 times")
 	if flags.Parse(args) != nil {
 		return 2
 	}
@@ -319,6 +328,11 @@ func submit(args []string, stdout, stderr io.Writer, blocking bool) int {
 		} else {
 			fmt.Fprintln(stderr, "usage: haepari submit --spec <json> --request-key <key> --json")
 		}
+		return 2
+	}
+	explicit, err := explicitContextRefs(contextRefs)
+	if err != nil {
+		fmt.Fprintln(stderr, err)
 		return 2
 	}
 	spec, err := readSpec(*path)
@@ -331,6 +345,9 @@ func submit(args []string, stdout, stderr io.Writer, blocking bool) int {
 		return code
 	}
 	defer c.Close()
+	if code := gateExplicitContextRefs(c, explicit, stderr); code != 0 {
+		return code
+	}
 	spec, filled, err := materializeActiveDeadlines(spec, func() (config.Deadlines, error) {
 		view, err := c.AcceptedConfiguration(context.Background())
 		if err != nil {
@@ -352,7 +369,8 @@ func submit(args []string, stdout, stderr io.Writer, blocking bool) int {
 			return 2
 		}
 	}
-	receipt, envelope, err := c.Submit(context.Background(), spec, *key)
+	refs := sendContextRefs(c, explicit, readAmbientContext(os.LookupEnv), stderr)
+	receipt, envelope, err := c.SubmitWithContextRefs(context.Background(), spec, *key, refs)
 	if err != nil {
 		return clientFailure(stdout, stderr, envelope, err)
 	}

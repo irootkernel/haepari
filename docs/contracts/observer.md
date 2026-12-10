@@ -1,12 +1,12 @@
 # Observer contract
 
-Selected for v0.1.2; implemented by TASK-047–050. TASK-046 selected this contract, and [ADR-0024](../architecture-decision-records/0024-observer-contract.md) records the rationale. Nothing here is a current supported interface until its implementing Task delivers it and moves its part into current-behavior text. TASK-051 qualifies the exact candidate and TASK-052 prepares the consumer handoff. The [roadmap](../roadmap.md) alone owns acceptance.
+Selected for v0.1.2; implemented by TASK-047–050. TASK-046 selected this contract, and [ADR-0024](../architecture-decision-records/0024-observer-contract.md) records the rationale. TASK-047 has delivered [attribution](#attribution) and `attribution/v1`, which are current behavior. Nothing else here is a current supported interface until its implementing Task delivers it and moves its part into current-behavior text. TASK-051 qualifies the exact candidate and TASK-052 prepares the consumer handoff. The [roadmap](../roadmap.md) alone owns acceptance.
 
 The shared vocabulary comes from "Aquarium interface set v1", Rev 1.5.1: Gul repository (`irootkernel/gul`), `docs/aquarium-interfaces/README.md`, commit `1e4a710`, read at `062c52b`. In this contract, "§" means a section of that document, and a D-number such as D52 means one of its Appendix A decisions. Haepari's requirements, architecture, contracts and ADRs remain the authority for Haepari behavior. The [Detailed SOT](../TODO-COCKPIT-OBSERVER-CONTRACT.md) keeps the decision record, including the D-01–D-26 dispositions.
 
 ## Scope and compatibility
 
-- Every new field, flag, command and route is optional, capability-gated and inert when unused. Apart from the longer capability list and the [peer refusal](#peer-ownership), a controller used without them behaves as v0.1.1 does.
+- Every new field, flag, command and route is optional, capability-gated and inert when unused. Apart from the longer capability list, the [peer refusal](#peer-ownership), the one-way private schema-14 store upgrade on first open (see [storage](#storage)) and the larger `POST /v1/jobs` read limit, a controller used without them behaves as v0.1.1 does.
 - `haepari.job/v1` and `v2`, the result schemas, `haepari.envelope/v1`, `haepari.observer/v1`, protocol version 1, the error codes and the exit table do not change. Job and lock read responses without an opt-in are byte-identical to v0.1.1. Stored request and spec bytes, receipts and digests do not change.
 - The remote scope is read-only. Every mutation is `local_only` in the operation manifest.
 - **Closed-consumer rule.** No field is added to the envelope, hello `data`, `ResourceStatus`, `LockReply`, or `LockList` pages or rows unless the caller opts in. Basis: Mulgae `027e31a` decodes all of these with closed decoders (`internal/adapters/haepari/client_darwin.go:58-134,631,690`; `strictjson/object.go:16-48`). V74 and V75 use a closed decoder of the v0.1.1 shapes as the older borrower against a page that mixes attributed and unattributed rows.
@@ -32,11 +32,11 @@ Each implementing Task appends its capability to `managed.Capabilities()` and ad
 | `controller-observation/v1` | TASK-049 | The change marker |
 | `observer-profile/v1` | TASK-050 | Describe, operations, the peer check and the client-header audit |
 
-The CLI checks the capability before sending `--context-ref`, `--attribution`, `--active` or `changes wait`. A missing capability returns a client issue with code `UNSUPPORTED`, retry `none` and a message naming the capability. It goes to stderr only, with or without `--json`, exits 2 and sends no operation request. This is the existing advisory-lock gating pattern (`internal/client/locks.go:17-22`, `cmd/haepari/main.go:241-260`).
+The CLI checks the capability before sending `--context-ref`, `--attribution`, `--active` or `changes wait`. A missing capability returns a client issue with code `UNSUPPORTED`, retry `none` and a message naming the capability. It goes to stderr only, with or without `--json`, exits 2 and sends no operation request. This is the existing advisory-lock gating pattern (`internal/client/locks.go:18-26`, `cmd/haepari/main.go:241-260`, `cmd/haepari/main.go:267-272`).
 
 ## Attribution
 
-Implemented by TASK-047.
+Implemented by TASK-047; this section is current behavior.
 
 ### Carrier and validation
 
@@ -64,12 +64,12 @@ Implemented by TASK-047.
 
 Only the short-lived `haepari` CLI reads `AQUARIUM_CONTEXT`. The controller, runner and services never read it, and Haepari never passes it or any ref to a workload. This is the recorded exception to product independence (Q3, D13). The CLI applies these steps in order:
 
-1. Count raw bytes before parsing. Ignore the whole value if it is over 4,096 bytes, is invalid UTF-8 or JSON, has `v` other than the integer 1, or has `refs` missing, null or not an array.
+1. Count raw bytes before parsing; JSON whitespace counts. Ignore the whole value if it is set but empty, is over 4,096 bytes, is invalid UTF-8, is not exactly one JSON object (duplicate keys or trailing data included), has `v` other than the exact token `1`, or has `refs` missing, null or not an array. Keys match exactly, so `V` or `REFS` count as missing.
 2. Ignore unknown top-level keys.
 3. Drop bad elements individually.
 4. Merge explicit refs first, then ambient refs, keeping the first occurrence.
 5. Drop each unique ambient ref beyond the sixteenth slot.
-6. Write exactly one stderr line for each invocation that dropped or ignored anything, also in `--json` mode, because the frozen envelope has no `warnings[]`.
+6. Write at most one stderr line, immediately before the create request, when anything was dropped or ignored or the ambient refs are omitted. This applies in `--json` mode too, because the frozen envelope has no `warnings[]`. An invocation that ends earlier writes only its own error. The line never echoes the value or a ref.
 
 Vectors: 4,095 and 4,096 bytes are parsed; 4,097 bytes is ignored as a whole. Export truncation does not apply, because Haepari forwards nothing to a workload or another carrier.
 
@@ -77,7 +77,7 @@ When hello lacks `attribution/v1`, explicit refs fail as described under [capabi
 
 ### Borrowed grants
 
-A cooperating borrower that validates `HAEPARI_LOCK_GRANT` read-only, through `CheckLockGrant` or `locks list`, never calls `lock acquire`, so no lock record and no refs exist for it. If `haepari lock acquire` runs with `HAEPARI_LOCK_GRANT` set, the existing F1 refusal applies unchanged, with or without `--context-ref`: the controller rejects with `CONFLICT`, `LOCK_EXPIRED`, `NOT_FOUND` or `INVALID_REQUEST` (`internal/controller/locks.go:63-74`) and creates no record.
+A cooperating borrower that validates `HAEPARI_LOCK_GRANT` read-only, through `CheckLockGrant` or `locks list`, never calls `lock acquire`, so no lock record and no refs exist for it. If `haepari lock acquire` runs with `HAEPARI_LOCK_GRANT` set, the existing F1 refusal applies unchanged, with or without `--context-ref`: the controller rejects with `CONFLICT`, `LOCK_EXPIRED`, `NOT_FOUND` or `INVALID_REQUEST` (`internal/controller/locks.go:80-91`) and creates no record.
 
 ### Project refs and the reference caller
 

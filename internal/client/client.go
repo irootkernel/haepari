@@ -158,8 +158,21 @@ func (c *Client) Register(ctx context.Context, spec []byte) (Envelope, error) {
 	return c.call(ctx, "POST", "/v1/resources", map[string]any{"spec": json.RawMessage(spec)}, nil)
 }
 func (c *Client) Submit(ctx context.Context, spec []byte, key string) (managed.Receipt, Envelope, error) {
+	return c.SubmitWithContextRefs(ctx, spec, key, nil)
+}
+
+// SubmitWithContextRefs adds refs only when present and advertised; without
+// refs the body bytes equal Submit's.
+func (c *Client) SubmitWithContextRefs(ctx context.Context, spec []byte, key string, refs []string) (managed.Receipt, Envelope, error) {
 	var receipt managed.Receipt
-	envelope, err := c.call(ctx, "POST", "/v1/jobs", map[string]any{"spec": json.RawMessage(spec), "request_key": key}, &receipt)
+	body := map[string]any{"spec": json.RawMessage(spec), "request_key": key}
+	if len(refs) > 0 {
+		if err := c.requireCapability(managed.ContextRefsCapability); err != nil {
+			return receipt, Envelope{}, err
+		}
+		body["context_refs"] = refs
+	}
+	envelope, err := c.call(ctx, "POST", "/v1/jobs", body, &receipt)
 	return receipt, envelope, err
 }
 

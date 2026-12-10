@@ -53,7 +53,7 @@ A lock resource has no adapter or execution mode. See the [lock resource example
 
 | Command | Contract |
 | --- | --- |
-| `haepari lock acquire <lock> --request-key <key> --holder <label> [--queue-seconds <n>] [--wait] [--timeout <duration>] --json` | Atomically queue the request, or grant it when a slot is free and nobody is waiting ahead. See the replay and exit rules below. |
+| `haepari lock acquire <lock> --request-key <key> --holder <label> [--context-ref <ref>]... [--queue-seconds <n>] [--wait] [--timeout <duration>] --json` | Atomically queue the request, or grant it when a slot is free and nobody is waiting ahead. See the replay and exit rules below. `--context-ref` is repeatable, at most 16, and requires `attribution/v1`. |
 | `haepari lock wait <request-id> [--timeout <duration>] --json` | Block until the request is granted or ends. Like `acquire --wait`, it renews the grant it returns, so the caller gets a full liveness window to start renewing. |
 | `haepari lock renew <grant-id> --json` | Move the liveness deadline to `now + liveness_seconds`, never past grant time plus `max_hold_seconds`. After the grant ends it fails with `LOCK_EXPIRED`. |
 | `haepari lock keepalive <grant-id>` | Renew every `liveness_seconds / 3` until the grant ends, then exit. Stopping the process stops the renewals. |
@@ -65,6 +65,8 @@ A lock resource has no adapter or execution mode. See the [lock resource example
 **Queue deadline.** A lock has no default queue deadline. A request waits until it is granted or cancelled, unless `acquire` sets `--queue-seconds`.
 
 **Replay.** Resending `acquire` with the same key and payload returns the stored receipt together with the request's current state. It never creates a second request. A request that has ended cannot be revived; a new acquisition needs a new key.
+
+**Attribution.** With `attribution/v1`, `acquire` records optional context references beside the request, under the [observer contract](observer.md#attribution): explicit `--context-ref` values first, then the CLI-only `AQUARIUM_CONTEXT` refs. Refs stay outside the payload digest, which still covers only `lock_id`, `request_key`, `holder` and `queue_seconds`, and outside the request key and receipts. The first recorded value wins: a replay with different, missing or reordered refs returns the original reply, is not a conflict and changes nothing. Lock replies (`receipt` and `current`) never carry refs.
 
 **Request keys.** Lock request keys are scoped to the lock within one installation. They are separate from job request keys. Callers persist the key and the full payload before sending, so a replay sends identical content. The holder label is part of the payload.
 
@@ -78,8 +80,8 @@ Every lock mutation first applies the lock's due deadlines, in the same transact
 
 | Previous state | Event | Guard | Next state | Durable record |
 | --- | --- | --- | --- | --- |
-| absent | acquire | Valid lock and payload; new key; caller not nested | granted if the lock is `available`, a slot is free and no earlier request waits; otherwise queued, also while the lock is `paused` | Request with payload digest, FIFO sequence and queue deadline; on grant, the grant ID, generation, liveness deadline and maximum-hold deadline |
-| any existing | acquire replay | Same key and payload | unchanged | Stored receipt plus the current state |
+| absent | acquire | Valid lock, payload and refs; new key; caller not nested | granted if the lock is `available`, a slot is free and no earlier request waits; otherwise queued, also while the lock is `paused` | Request with payload digest, FIFO sequence and queue deadline, and its refs row when refs were sent; on grant, the grant ID, generation, liveness deadline and maximum-hold deadline |
+| any existing | acquire replay | Same key and payload; refs, if any, valid but otherwise ignored | unchanged | Stored receipt plus the current state |
 | any existing | acquire with a reused key | Same key, different payload | unchanged | `CONFLICT` |
 | queued | a slot frees, or the lock is resumed | Request is the FIFO head and the lock is `available` | granted | Grant fields as above. Recorded in the transaction that freed the slot or resumed the lock. |
 | queued | cancel | — | cancelled | Cancellation receipt, forced or not |
@@ -145,7 +147,7 @@ TASK-035 exposes the advisory commands through the existing version-1 Unix HTTP 
 
 | Unix operation | Path and request |
 | --- | --- |
-| Acquire | `POST /v1/locks/acquire`, with `lock_id`, `request_key`, `holder` and optional positive `queue_seconds` |
+| Acquire | `POST /v1/locks/acquire`, with `lock_id`, `request_key`, `holder`, optional positive `queue_seconds` and optional `context_refs` |
 | Wait/claim | `GET /v1/locks/requests/<id>/wait?timeout=<duration>`; a caller deadline from greater than zero through 24 h, default 5 min |
 | Renew/release | `POST /v1/locks/grants/<id>/renew` or `/release`; action body contains `force` and optional `reason`; renew forbids force/reason |
 | Cancel | `POST /v1/locks/requests/<id>/cancel`, with the same force/reason action shape |
@@ -156,7 +158,9 @@ Lock replies contain `receipt` and `current`. Acquire replay preserves its origi
 
 List responses contain `installation_id`, effective `now`, FIFO-ordered `requests`, and explicit `more`/`next_cursor`. Cursors bind installation, lock filter and a fixed upper request sequence; a page reports current state in its own read view. Inherited validation walks bounded pages, validating the matching entry against that same page's effective time. It does not infer a grant from another page's clock. An unknown filter yields an empty list; an invalid or mismatched cursor fails rather than starting again. Replies remain within the native envelope bound.
 
-`HAEPARI_LOCK_GRANT` and `X-Haepari-Lock-Grant` carry a closed JSON reference with `installation_id`, `lock_id`, `grant_id` and positive `generation`. The read-only client helper returns the contract's Conflict/NotFound/LockExpired conditions and never reacquires. The controller validates borrower references before mutations and refuses parent renewal or disposition, including force. A borrowed wait cannot claim/renew the parent. Managed nonterminal blocking lock waits are rejected while the parent occupies capacity; immediate terminal inspection remains available.
+TASK-047 decodes `context_refs` outside the four-field `LockAcquireRequest` with the same exact-spelling, no-null and no-unknown-field rules, and validates it before the replay lookup and before any effect; a malformed array returns `INVALID_REQUEST` and consumes no key. The refs row is written in the transaction that creates the request. The existing 1 MiB-plus-4 KiB acquire body limit already fits 16 refs of 256 bytes. The CLI checks `advisory-lock/v1` first, so that refusal is unchanged; explicit refs without `attribution/v1` then fail with the `UNSUPPORTED` issue and exit 2 before any request, and ambient-only refs are omitted with one stderr line.
+
+`HAEPARI_LOCK_GRANT` and `X-Haepari-Lock-Grant` carry a closed JSON reference with `installation_id`, `lock_id`, `grant_id` and positive `generation`. The read-only client helper returns the contract's Conflict/NotFound/LockExpired conditions and never reacquires. The controller validates borrower references before mutations and refuses parent renewal or disposition, including force. A cooperating borrower that validates the grant read-only never calls `lock acquire`, so no record and no refs exist for it; `lock acquire` with `HAEPARI_LOCK_GRANT` set keeps the borrower refusal with or without `--context-ref` (`CONFLICT`, `LOCK_EXPIRED`, `NOT_FOUND` or `INVALID_REQUEST`) and creates no record. A borrowed wait cannot claim/renew the parent. Managed nonterminal blocking lock waits are rejected while the parent occupies capacity; immediate terminal inspection remains available.
 
 The foreground controller uses the read-only macOS `kern.wake_abs_time` marker, which the [Apple XNU source](https://github.com/apple-oss-distributions/xnu/blob/main/iokit/Kernel/IOPMrootDomain.cpp) exposes separately from UTC. It records startup and a changed native wake marker before applying due lock deadlines. Logical injected clock/wake and restart checks cover the ordering and maximum-hold cap; reading the real marker is a bounded host check, not hardware sleep qualification. No service, real UTM execution, provider integration or power-loss qualification is claimed.
 
@@ -164,11 +168,9 @@ The foreground controller uses the read-only macOS `kern.wake_abs_time` marker, 
 
 Under the [home and relocation contract](home-and-relocation.md), queued, unclaimed and current grants block relocation; ended request/grant histories and permanent receipts move unchanged. Installation-local locks do not coordinate two controllers against one physical VM. The operator must drain and pause shared use, verify development cleanup/pause and then hand back the resource. TASK-041/043 own those selected boundaries; no new lock API is introduced.
 
-## Selected for v0.1.2 (EPIC-011; implemented by TASK-047 and TASK-048)
+## Selected for v0.1.2 (EPIC-011; implemented by TASK-048)
 
-This section is selected, not implemented. The [observer contract](observer.md) holds the complete rules, and each implementing Task moves its part into current-behavior text when it delivers. Without the new capabilities and opt-ins, lock commands, bodies, replies and exits behave as above.
+This section is selected, not implemented. The [observer contract](observer.md) holds the complete rules, and each implementing Task moves its part into current-behavior text when it delivers. TASK-047's attribution on acquire is current behavior above. Without the new capabilities and opt-ins, lock commands, bodies, replies and exits behave as above.
 
-- **Attribution on acquire (TASK-047, `attribution/v1`).** `POST /v1/locks/acquire` accepts an optional `context_refs` array beside the four existing fields, decoded outside the acquire request struct. `haepari lock acquire` takes a repeatable `--context-ref <ref>`, at most 16. The refs stay outside the lock payload digest, which still covers only the four existing fields, and outside the request key and receipts. The first recorded value wins on replay: a replay with different, missing or reordered refs returns the original reply and is not a conflict. The existing 1 MiB-plus-4 KiB acquire body limit already fits 16 refs.
-- **Borrowed grants.** A cooperating borrower that validates `HAEPARI_LOCK_GRANT` read-only never calls `lock acquire`, so no record and no refs exist for it. `lock acquire` with `HAEPARI_LOCK_GRANT` set keeps the existing borrower refusal, with or without `--context-ref`: the controller checks the borrowed grant and rejects with `CONFLICT`, `LOCK_EXPIRED`, `NOT_FOUND` or `INVALID_REQUEST`, creating no record. No new behavior is added.
 - **Opt-in rows (TASK-048, `observer-reads/v1`).** `GET /v1/locks?attribution=1` (`locks list --attribution`) adds `context_refs` to each row that has refs and omits it otherwise. Without the opt-in, pages and rows are byte-identical to v0.1.1, because existing borrowers decode them as closed objects. Lock replies (`receipt` and `current`) never carry refs.
 - **Active filter (TASK-048).** `GET /v1/locks?active=1` (`locks list --active`) returns only `queued` and `granted` requests and combines with `lock`. Both parameters accept only the literal `1`, once. The cursor binds `active` but not `attribution`. Single-state paging of queued or granted requests alone is deliberately not provided.
