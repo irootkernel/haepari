@@ -334,6 +334,40 @@ Implementation owner: `TASK-040`, `TASK-044`.
 Acceptance: Current Aquarium contract compatibility and disposable rehearsal are demonstrated; candidate evidence is separated from official archive/combination verification still due after publication. External-reference inventory includes consumer/MCP selection and parent/borrowed-grant forwarding. No host cutover, consumer acceptance, transmission or publication is claimed.
 Implementation owner: `TASK-040`, `TASK-045`.
 
+### v0.1.2 requirement boundary
+
+HP-REQ-088 through HP-REQ-093 are active EPIC-011 obligations for v0.1.2, selected by TASK-046. They do not reopen v0.1.0 or v0.1.1 acceptance or change the historical requirement meanings. TASK-046 defines their contracts and mappings; the named delivery Tasks supply implementation and original observations. Their full semantics are in the [observer contract](contracts/observer.md).
+
+### HP-REQ-088
+- [ ] Record optional context references on Job admissions and lock requests outside every identity digest.
+Acceptance: Explicit and ambient references follow the selected merge order and bounds. Malformed or overflowing explicit input is refused before any effect and consumes no request key; an invalid ambient value or element is dropped with one diagnostic. Replay and saved-key recovery with different, missing or reordered references return the original receipt, and digests are identical with and without references. The controller, runner and workloads never read the ambient variable. A controller without the capability receives no references, and requests without references behave as before. Migration from the prior schema invents no references.
+Implementation owner: `TASK-046`, `TASK-047`.
+
+### HP-REQ-089
+- [ ] Return recorded attribution and the submitted suite only on request, and select current Jobs and lock requests in bounded pages.
+Acceptance: Without the opt-in, responses are byte-identical to v0.1.1. With it, Job reads return `suite` and references beside the receipt and lock rows return references, omitting absent values. Active filters return current entries over a long ended history with cursors bound to the filters. An older borrower with closed decoders reads a page that mixes attributed and unattributed requests unchanged, and purge keeps the suite and references.
+Implementation owner: `TASK-046`, `TASK-048`.
+
+### HP-REQ-090
+- [ ] Provide a controller-wide blocking change marker without a polling contract.
+Acceptance: No committed change visible in the read subset is lost between a read and a wait. A restart appears as a new epoch, and a timeout returns the unchanged marker within its bound. Clock-only progress and audited reads do not advance it. Nested-caller rules hold, and Job wait and follow behavior is unchanged.
+Implementation owner: `TASK-046`, `TASK-049`.
+
+### HP-REQ-091
+- [ ] Publish a read-only observer profile for one same-user installation and enforce peer ownership where the platform supports it.
+Acceptance: Describe and the operation manifest equal the served read subset, with every mutation local-only. The error table equals the implemented mapping for profile-conformant requests and the pinned fault mode. The pinned digests match the served, embedded and archived bytes. The event allowlist covers every emitted kind and names no field carrying a handle. On darwin, a foreign or unreadable peer credential is refused while same-user clients keep working, and file permissions remain mandatory. Client headers are audited within their bounds and grant or restrict nothing.
+Implementation owner: `TASK-046`, `TASK-050`.
+
+### HP-REQ-092
+- [ ] Qualify the exact v0.1.2 package and its observer compatibility in the required existing verification layers.
+Acceptance: Focused and common gates, migration from a v0.1.1 store, both client/controller version directions and the packaged binary outside its checkout pass on the exact candidate. The reference caller records its project ref on a case-insensitive volume and through a symlinked parent, and submits unchanged when the ref cannot be computed. The small already-running single-VM loop passes under its own execution envelope. No full campaign or VM power experiment is required.
+Implementation owner: `TASK-046`, `TASK-051`.
+
+### HP-REQ-093
+- [ ] Deliver the observer consumer handoff before v0.1.2 publication.
+Acceptance: The producer packet binds immutable identities, capabilities, the published profile documents and their digests, protocol examples, known limits and the installation-binding rule. Requests for Mulgae, project wrappers and Gul name each change as consumer-owned. Candidate evidence is separated from the official checks still due after publication. No message is sent, and no consumer acceptance or publication is claimed.
+Implementation owner: `TASK-046`, `TASK-052`.
+
 ## Operational-readiness follow-up ownership
 
 [EPIC-009](roadmap/EPIC-009.md) adds corrective implementation and qualification contributions to existing active requirements. Original implementation owners and accepted evidence remain recorded above; the [traceability table](traceability.md) maps every additional task. No new requirement or implemented behavior is asserted by this plan.
@@ -479,5 +513,7 @@ No distributed controllers, public service, multi-tenant authorization, arbitrar
 v0.1.0 requires HP-REQ-001 through HP-REQ-062 except the consumer-owned optional IDs, plus HP-REQ-080/081, the historical v0.1.0 cases V01–V24 and V32–V65 from the [verification matrix](verification.md) in their declared local/fake/live layers, managed local and small already-running single-VM auto/manual use cases, contracts frozen at F1, F2 and narrowed F3, a verified installation package, and the [Aquarium producer handoff](handoffs/haepari-to-aquarium.md). Missing TASK-027 exact-candidate live evidence leaves release acceptance incomplete; it does not block TASK-017–026 local acceptance or reopen historical qualification. Consumer-owned HP-REQ-037–039 and HP-REQ-042–044, V25–V31 and optional DF-001–004 experiments do not block v0.1.0. Publication and host activation are separate authorized effects.
 
 v0.1.1 additionally requires HP-REQ-082–087 and V66–V72 with their declared delivery and qualification owners, while retaining applicable existing invariants. EPIC-010 completion stops at candidate compatibility, rehearsal and handoff; official distribution verification and the later Aquarium adoption operation remain separate.
+
+v0.1.2 additionally requires HP-REQ-088–093 and V73–V80 with their declared delivery and qualification owners, while retaining applicable existing invariants. EPIC-011 completion stops at the consumer handoff before publication; consumer adoption and any installed-controller change remain separate.
 
 HP-REQ-063 through HP-REQ-079 are preserved as **deferred** requirements owned by EPIC-008/TASK-029–032 or later consumer integration. HP-REQ-021 refers to managed external side effects of a submitted command, not the deferred public external-lease API. Linux and public lease acceptance require separate re-entry decisions.

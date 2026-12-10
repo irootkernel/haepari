@@ -1,6 +1,6 @@
 {
   "design_revision": "3.5",
-  "validation_date": "2026-11-29",
+  "validation_date": "2026-12-10",
   "scope": "documentation only",
   "generator": "docs/tools/validate_docs.py",
   "document_checks": {
@@ -17,7 +17,7 @@
     "worktree_diff_check": "passed",
     "schema_validation": "not run; no standalone JSON Schema documents exist (Go decoder tests are separate)",
     "stated_counts_match": "passed",
-    "collision_id_review_lines": "21 lines listed for manual review (not a failure)"
+    "collision_id_review_lines": "24 lines listed for manual review (not a failure)"
   },
   "roadmap_dag": {
     "sinks": [
@@ -46,8 +46,8 @@
   },
   "counts": {
     "requirements": {
-      "total": 87,
-      "active": 64,
+      "total": 93,
+      "active": 70,
       "consumer_owned": 6,
       "deferred": 17
     },
@@ -62,20 +62,20 @@
       "deferred": 4
     },
     "adrs": {
-      "total": 23,
+      "total": 24,
       "deferred": 2,
-      "active": 21
+      "active": 22
     },
     "verification_cases": {
-      "total": 92,
-      "active_managed": 65,
+      "total": 100,
+      "active_managed": 73,
       "consumer_owned": 7,
       "deferred_external": 20
     },
-    "markdown_documents": 93,
+    "markdown_documents": 95,
     "json_templates": 13,
     "producer_request_drafts": 9,
-    "relative_links_checked": 884
+    "relative_links_checked": 958
   },
   "product_tests": "not run by documentation validator",
   "platform_experiments": "not run by documentation validator",

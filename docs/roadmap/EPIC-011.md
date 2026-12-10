@@ -2,36 +2,40 @@
 
 Prepare Haepari v0.1.2 to tell a same-user observer which project occupies a shared resource or advisory lock and who is waiting, without status polling and without giving that observer any mutation.
 
-Identity, lifecycle status, order and actual prerequisites belong to the [canonical roadmap](../roadmap.md). Detailed SOT: [Cockpit observer contract](../TODO-COCKPIT-OBSERVER-CONTRACT.md). All checkboxes below are future acceptance criteria; this registration executes none of them. Requirement ownership and any new requirement/case mappings are reconciled in TASK-046, without changing existing traceability by implication.
+Identity, lifecycle status, order and actual prerequisites belong to the [canonical roadmap](../roadmap.md). Detailed SOT: [Cockpit observer contract](../TODO-COCKPIT-OBSERVER-CONTRACT.md). Canonical Outcomes: [observer contract](../contracts/observer.md), [ADR-0024](../architecture-decision-records/0024-observer-contract.md), and [verification criteria](../verification.md). All checkboxes below are future acceptance criteria; this registration executes none of them. TASK-046 defines the selected [observer contract](../contracts/observer.md), HP-REQ-088–093 and V73–V80 without changing historical traceability or accepted evidence.
 
 ## TASK-046
 
 ### Define the observer contract and attribution decisions
 
+Requirement coverage: HP-REQ-088, HP-REQ-089, HP-REQ-090, HP-REQ-091, HP-REQ-092, HP-REQ-093.
+
 Why: admissions and lock requests carry no project attribution, the Unix-socket API is documented only as the CLI's private wire, and a dashboard has no change signal that respects the rule against status polling.
 
 #### Implement
 
-- [ ] Recheck the planning observations against the current tree and record the selected observer contract, attribution rules, ambient-context exception and unsupported states in an ADR and the affected canonical contracts.
-- [ ] Define the attribution fields, merge order and bounds, first-writer-wins replay, capability names, the change marker, the named read subset, operation classes, the per-code error table and the field sensitivity classification, including the display allowlist for each event kind.
-- [ ] Settle every item the Detailed SOT lists under its review items for first Tasks, and assign each one's acceptance to its named Task.
-- [ ] Record each additive delta to the frozen F1 surface, and reconcile requirement and verification mappings before implementation; preserve historical contract bytes and accepted evidence.
+- [x] Recheck the planning observations against the current tree and record the selected observer contract, attribution rules, ambient-context exception and unsupported states in an ADR and the affected canonical contracts.
+- [x] Define the attribution fields, merge order and bounds, first-writer-wins replay, capability names, the change marker, the named read subset, operation classes, the per-code error table and the field sensitivity classification, including the display allowlist for each event kind.
+- [x] Settle every item the Detailed SOT lists under its review items for first Tasks, and assign each one's acceptance to its named Task.
+- [x] Record each additive delta to the frozen F1 surface, and reconcile requirement and verification mappings before implementation; preserve historical contract bytes and accepted evidence.
 
 #### Do not
 
-- [ ] Do not call a planned interface implemented, change a frozen Job, result or envelope schema, or mark any mutation remote-eligible.
+- [x] Do not call a planned interface implemented, change a frozen Job, result or envelope schema, or mark any mutation remote-eligible.
 
 #### Verify
 
-- [ ] Resolve the contract against the current admission, lock, observer, trust-boundary and installation authorities, the shared interface text cited by the Detailed SOT and its acceptance matrix.
+- [x] Resolve the contract against the current admission, lock, observer, trust-boundary and installation authorities, the shared interface text cited by the Detailed SOT and its acceptance matrix.
 
 #### Done when
 
-- [ ] The contract, compatibility treatment, limitations and Task-owned acceptance evidence are decision complete and reviewed.
+- [x] The contract, compatibility treatment, limitations and Task-owned acceptance evidence are decision complete and reviewed.
 
 ## TASK-047
 
 ### Implement attribution on admissions and lock requests
+
+Requirement coverage: HP-REQ-088.
 
 #### Implement
 
@@ -55,6 +59,8 @@ Why: admissions and lock requests carry no project attribution, the Unix-socket 
 
 ### Expose attribution and active filters in read projections
 
+Requirement coverage: HP-REQ-089.
+
 #### Implement
 
 - [ ] Return recorded references in Job listing and inspection and on lock request rows, and the submitted suite in Job listing and inspection, omitting absent values.
@@ -76,6 +82,8 @@ Why: admissions and lock requests carry no project attribution, the Unix-socket 
 
 ### Implement the controller-wide change marker
 
+Requirement coverage: HP-REQ-090.
+
 #### Implement
 
 - [ ] Deliver the blocking change-marker read over the Unix socket and the CLI, built on the existing commit generation, with a restart epoch and a bounded caller timeout.
@@ -96,6 +104,8 @@ Why: admissions and lock requests carry no project attribution, the Unix-socket 
 ## TASK-050
 
 ### Publish the observer profile and enforce peer ownership
+
+Requirement coverage: HP-REQ-091.
 
 #### Implement
 
@@ -119,6 +129,8 @@ Why: admissions and lock requests carry no project attribution, the Unix-socket 
 
 ### Qualify observer compatibility, migration and the release candidate
 
+Requirement coverage: HP-REQ-092.
+
 #### Implement
 
 - [ ] Integrate the selected attribution, projection, change-marker and peer-ownership fixtures into the existing test layers, and exercise the packaged binary outside its checkout.
@@ -136,6 +148,8 @@ Why: admissions and lock requests carry no project attribution, the Unix-socket 
 ## TASK-052
 
 ### Deliver the observer consumer handoff
+
+Requirement coverage: HP-REQ-093.
 
 #### Implement
 

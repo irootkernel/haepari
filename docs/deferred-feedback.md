@@ -66,6 +66,14 @@ This document owns small follow-up checks intentionally postponed from current w
 - **Re-entry condition:** Before changing the first-submit inventory comparison or its error/admission ordering, consider one otherwise valid Unix submit with a different 64-character inventory digest. This entry does not defer a current code correction, required operating-loop observation or documentation check.
 - **Verification if selected:** Expect public CONFLICT, no admission row for the key and no workload execution. Preserve the separate invalid first-input, changed-survivor and corrupt-retained-inventory classifications.
 
+## DF-013: Live foreign-UID peer refusal
+
+- **Disposition:** Planned TASK-050 qualification boundary, selected by TASK-046. The darwin peer check is verified with a real same-UID socket credential and an injected credential reader; a real connection from another user account is not attempted.
+- **Owner:** Haepari maintainer, with TASK-050 owning the peer check and the [observer contract](contracts/observer.md#peer-ownership) its rule.
+- **Reason:** A real cross-user connection needs a second macOS account or a `sudo` caller. Neither is part of the single-user development scope, and the refusal compares the UID that the injected reader returns, so the injected cases exercise the same decision.
+- **Re-entry condition:** Before relying on the refusal against a real second local account, or when a regression report involves a different-UID caller, arrange an authorized second-account or `sudo` observation against an isolated controller.
+- **Verification if selected:** Connect from a different UID to an isolated controller's socket whose file modes admit that user; expect the connection to close before any reply while a same-UID `hello` on the same server still succeeds.
+
 Master approved the original TASK-016 deferrals on 2026-10-05. On 2026-10-12, Design Revision 3.5 removed DF-001–003 from TASK-027 obligations and kept DF-004 optional under [ADR-0020](architecture-decision-records/0020-local-development-scope.md). All four are unobserved optional hardening, not passing evidence or v0.1.0 blockers. Their historical TASK-016 acceptance and uncertainty are unchanged.
 
 ## DF-001: Real DHCP lease-expiry rejection

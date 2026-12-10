@@ -27,5 +27,6 @@ ADR-0001 through ADR-0013 apply to the active managed design. ADR-0014/0015 pres
 | ADR-0023 | [Home separation and installation-preserving relocation](0023-home-separation-and-relocation.md) | Selected for EPIC-010 TASK-040; runtime implementation and qualification remain separate |
 | ADR-0022 | [Prepared identity and scoped recollection](0022-prepared-identity-and-scoped-recollection.md) | Selected for Master-approved recovery correction; implementation verification and publication remain separate |
 | ADR-0020 | [Local development scope and proportionate verification](0020-local-development-scope.md) | Accepted for v0.1.0 design (Design Revision 3.5); narrows F3 and release obligations |
+| ADR-0024 | [Read-only observer contract with attribution and change detection](0024-observer-contract.md) | Selected for EPIC-011 TASK-046; TASK-047–052 implement and qualify |
 
 ADR-0014 and ADR-0015 record the Design Revision 2 external-lease and linked-segment decisions. ADR-0016 (Design Revision 3) defers their application; re-entry requires B1/B2 closure in the [deferred contract](../contracts/external-leases.md) and a separate accepted consumer need. Existing decision IDs are preserved.

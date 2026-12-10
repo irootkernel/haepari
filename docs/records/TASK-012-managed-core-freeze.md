@@ -100,3 +100,26 @@ M2b still owns legacy `doctor --resource` behavior, a separately versioned `doct
 ## TASK-023 M2b-2 F1 delta
 
 Main released the F1 documentation delta on 2026-10-17. F2 implements that diagnostic contract in the managed ledger, the operator projection route, the client, and `haepari doctor --projection`. It is not TASK-023 acceptance. `haepari.operator-diagnostic/v1` is the body for `GET /v1/operator/projection?view=diagnostic&section=queue|retention`. An empty view and `view=config` stay `haepari.operator-projection/v1`. `haepari.doctor/v1` and `GET /v1/resources/{id}/doctor` stay unchanged. Config GET stays fail-closed: an absent accepted row is `NOT_FOUND`, a corrupt row is `INVALID_REQUEST`, and there is no `Defaults()` document. Help lists `haepari.operator-diagnostic/v1` and the second doctor usage while keeping `doctor --resource <id> --json`. The closed field, cursor, queue, and retention rules are in the configuration contract. A queue page uses a `resources` array only. A retention page uses a `jobs` array only. A diagnostic query that fails to parse is 400 `INVALID_REQUEST` and does not drop the filter. This decision adds no schema 13, no GC, no eligible flag, and no new ErrorCode. M2b-1 runtime bounds stay closed. The focused checks named in TESTING.md passed. Live VM execution and performance benchmarks were not measured.
+
+## EPIC-011 approved F1 delta
+
+TASK-046 records this delta before implementation. It permits TASK-047 through TASK-050 to implement and test the selected [observer contract](../contracts/observer.md); it is not their acceptance or a v0.1.2 release decision. [ADR-0024](../architecture-decision-records/0024-observer-contract.md) records the rationale.
+
+**Approval basis.** Master's approved decisions in the [Detailed SOT](../TODO-COCKPIT-OBSERVER-CONTRACT.md) (2026-11-29: Q1–Q6 and D7–D16); the Initiative CO's approval, under Master's delegation, of EPIC-011 execution plan Rev B (decision D-CO-01 of 2026-12-10, the plan approval only); and the EPIC-011 execution envelope.
+
+**Additive.** Each item is capability-gated and inert unless a caller uses it:
+
+- the routes `GET /v1/changes/wait`, `GET /aquarium/v1/describe` and `GET /aquarium/v1/operations`;
+- the optional `context_refs` body field on `POST /v1/jobs` and `POST /v1/locks/acquire`;
+- the query parameters `attribution` and `active`, each accepting only `1`; on `inspect`, only `attribution` is parsed and other keys stay ignored;
+- the capabilities `attribution/v1`, `observer-reads/v1`, `controller-observation/v1` and `observer-profile/v1`;
+- the CLI flags `--context-ref`, `--attribution` and `--active`, the `changes wait` command and the machine-help rows that TASK-051 appends once;
+- the opt-in fields `suite` and `context_refs` on Job reads and `context_refs` on lock rows;
+- the envelope operation name `changes.wait`;
+- the `POST /v1/jobs` read-limit allowance of 8,192 additional bytes.
+
+**Conformance tightening.** On darwin, the controller refuses socket connections from a different UID, including root callers through `sudo` that file modes previously admitted. The architecture's existing peer-ownership requirement justifies it, and it is approved on the basis above. TASK-050 adds the release note.
+
+**Unchanged.** Existing error codes and exits, `haepari.job/v1` and `v2`, the result schemas, `haepari.envelope/v1`, `haepari.observer/v1`, protocol version 1, responses without an opt-in, stored bytes and every identity digest. Cursor formats change only by binding the new `active` filter, and cursors stay opaque. F2 and F3 are untouched.
+
+**Implementing revisions.** TASK-052 appends a table here for TASK-047 through TASK-051, with each exact commit, its Task and its contract delta or "no wire delta", following the revision table above. The Coordinator records TASK-052's own commit and the closeout commit in the Epic acceptance record.

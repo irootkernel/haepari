@@ -9,7 +9,7 @@ This contract describes managed Jobs. TASK-033 implements `resource register`, `
 | Command | Contract |
 | --- | --- |
 | `haepari version --json` | Report product version, source identity, and executable identity without starting a daemon. |
-| `haepari capabilities --json` | Report protocol versions and compiled/backend-qualified capabilities separately, including implemented `managed-execution/v1`, `durable-observation/v1`, `advisory-lock/v1` and `managed-recovery/v1`, `artifact-delivery/v1` and `evidence-retention/v1`. |
+| `haepari capabilities --json` | Report protocol versions and compiled/backend-qualified capabilities separately, including implemented `managed-execution/v1`, `durable-observation/v1`, `advisory-lock/v1`, `managed-recovery/v1`, `artifact-delivery/v1`, `evidence-retention/v1`, `job-evidence-recovery/v1` and `persistent-guest-identity/v1`. |
 | `haepari doctor --resource <id> --json` | Implemented read-only selected-resource prerequisites; never boot or repair a VM. |
 | `haepari daemon run [--root <absolute-private-root>] [--config <private-file>] [--global-limit <positive-int>] [--host-macos-guest-limit 1|2]` | Run the exclusive local controller in the foreground. `--root` wins over `HAEPARI_HOME` and must be absolute. `--config` is a private file, resolved from the working directory when relative, and does not select the root. Both limits default to 1 and invalid values refuse before state creation. |
 | `haepari runner start/inspect/watch/cancel --request <absolute-request.json> [--json]` | Transient local supervisor protocol over an existing private, identity-bound request; no admission or capacity mutation. |
@@ -131,7 +131,7 @@ The implementation may perform bounded internal liveness checks. TASK-008 uses b
 
 ### Implemented local observer wire format
 
-The standalone `capabilities --json` response lists compiled feature identifiers in `capabilities`, separately from `protocol_versions`, `compiled_backends` and `qualified_backends`. The current local slice reports `managed-execution/v1`, `durable-observation/v1`, `advisory-lock/v1`, `managed-recovery/v1`, `artifact-delivery/v1` and `evidence-retention/v1`; this feature report does not claim live backend qualification.
+The standalone `capabilities --json` response lists compiled feature identifiers in `capabilities`, separately from `protocol_versions`, `compiled_backends` and `qualified_backends`. The current implementation reports eight: `managed-execution/v1`, `durable-observation/v1`, `advisory-lock/v1`, `managed-recovery/v1`, `artifact-delivery/v1`, `evidence-retention/v1`, `job-evidence-recovery/v1` and `persistent-guest-identity/v1`; this feature report does not claim live backend qualification.
 
 Closed operation envelopes are bounded to 4 MiB, allowing result inventories and bounded observation pages above the 1 MiB input-document limit. Response payloads may contain literal angle brackets; illustrative input placeholders are not a response-validation rule. Known unavailable-result errors retain `RESULT_UNAVAILABLE` and exit 2.
 
@@ -256,3 +256,34 @@ for old Jobs, and no recovery rewrites their requests or native receipts.
 ## v0.1.1 service relocation
 
 The [home and relocation contract](home-and-relocation.md) defines the selected release-service plan v2 and `service relocate plan/apply/status/rollback` surface, closed plan/receipt/journal v1 records and existing envelope/error mapping. TASK-042 implements release v2/default-home support. TASK-043 implements that offline surface and appends its four commands and three schema identifiers to machine-readable help. This is the recorded F1 additive help delta: `service relocate plan`, `service relocate apply`, `service relocate status`, `service relocate rollback`, and `haepari.service-relocation-plan/v1`, `haepari.service-relocation-receipt/v1`, `haepari.service-relocation-journal/v1`. Earlier command/schema entries, protocol capabilities and error exits retain their representation. Existing Job/resource/result/runner schemas, request-key replay and historical payload bytes remain unchanged.
+
+## Selected for v0.1.2 (EPIC-011; implemented by TASK-047–050)
+
+This section is selected, not implemented. The [observer contract](observer.md) holds the complete rules, and each implementing Task moves its part into current-behavior text when it delivers. Every new flag, command, field and route here is optional and capability-gated; without them, commands, responses and exits behave as above. The exception is TASK-050's darwin peer check, which refuses callers with a different UID.
+
+| Capability | Task | Planned surface |
+| --- | --- | --- |
+| `attribution/v1` | TASK-047 | Repeatable `--context-ref <ref>` (at most 16) on `submit`, `run` and `lock acquire`; the optional `context_refs` body field; the CLI's read of `AQUARIUM_CONTEXT` |
+| `observer-reads/v1` | TASK-048 | `--attribution` on `jobs list`, `inspect` and `locks list`; `--active` on `jobs list` and `locks list`; the `attribution=1` and `active=1` query parameters |
+| `controller-observation/v1` | TASK-049 | `haepari changes wait [--after none\|<epoch>:<generation>] [--timeout <duration up to 60s>] --json` and `GET /v1/changes/wait`, envelope operation `changes.wait` |
+| `observer-profile/v1` | TASK-050 | `GET /aquarium/v1/describe`, `GET /aquarium/v1/operations`, the darwin peer check and the client-header audit |
+
+- The CLI checks the capability before using a new flag or command. A missing capability returns a stderr `UNSUPPORTED` issue, exit 2 and no operation request, as the advisory-lock commands already do.
+- `jobs list --active` excludes `--state`. `--active` on `jobs list` matches every state except `finished`; on `locks list` it matches `queued` and `granted`. Cursors bind `active` but not `attribution`.
+- Opted-in Job reads add `suite` and `context_refs` beside `receipt`, and opted-in lock rows add `context_refs`. Absent values are omitted.
+- `POST /v1/jobs` alone raises its body limit by 8,192 bytes for the refs array.
+- `changes wait` exits 0 for any marker, 2 for a usage error, `INVALID_REQUEST` or `UNSUPPORTED`, and 6 for storage or transport failure and for SIGINT or SIGTERM cancellation.
+
+Machine-readable help gains these rows, appended once by TASK-051 after the existing row of the same command; existing rows stay byte-identical and `haepari.help/v1` `Schemas` is unchanged:
+
+```text
+{"submit", "submit --spec <json> --request-key <key> --context-ref <ref> [--context-ref <ref>]... --json; at most 16 refs; requires attribution/v1"}
+{"run", "run --spec <json> --request-key <key> --context-ref <ref> [--context-ref <ref>]... [--json]; at most 16 refs; requires attribution/v1"}
+{"lock acquire", "lock acquire <resource-id> --request-key <key> --holder <label> --context-ref <ref> [--context-ref <ref>]... [--queue-seconds <n>] [--wait] [--timeout <duration>] --json; at most 16 refs; requires attribution/v1"}
+{"jobs list", "jobs list [--resource <id>] [--active] [--attribution] [--cursor <cursor>] [--limit <1-100>] --json; --active excludes --state; --active/--attribution require observer-reads/v1"}
+{"inspect", "inspect <job-id> --attribution --json; --attribution requires observer-reads/v1"}
+{"locks list", "locks list [--lock <resource-id>] [--active] [--attribution] [--cursor <cursor>] [--limit <1-100>] --json; --active/--attribution require observer-reads/v1"}
+{"changes wait", "changes wait [--after none|<epoch>:<generation>] [--timeout <duration up to 60s>] --json; requires controller-observation/v1"}
+```
+
+The [F1 record](../records/TASK-012-managed-core-freeze.md#epic-011-approved-f1-delta) lists these as additive deltas, together with the peer refusal of different-UID callers.

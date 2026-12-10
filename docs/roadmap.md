@@ -42,7 +42,7 @@ Master selected this vocabulary normalization. Existing `Accepted` table entries
 | [EPIC-007](roadmap/EPIC-007.md) | Release and Aquarium handoff | TASK-025 through TASK-028 | Active | Completed |
 | [EPIC-008](roadmap/EPIC-008.md) | Public external leases and linked segments | TASK-029 through TASK-032 | Deferred | Deferred |
 | [EPIC-010](roadmap/EPIC-010.md) | Separate development home and preserve one installation through relocation (v0.1.1) | TASK-040 through TASK-045 | Active | Completed |
-| [EPIC-011](roadmap/EPIC-011.md) | Publish a read-only observer contract with attribution and change detection (v0.1.2) | TASK-046 through TASK-052 | Active | Planned |
+| [EPIC-011](roadmap/EPIC-011.md) | Publish a read-only observer contract with attribution and change detection (v0.1.2) | TASK-046 through TASK-052 | Active | In progress |
 
 Master approved EPIC-007 final closeout on 2026-10-20 after the common-test corrections. TASK-025 through TASK-028 retain their `Completed` status. Historical package and running-VM evidence remains bound to its recorded artifacts; the corrected package still requires its own qualification before release. This closeout neither records a new live observation nor authorizes installation or publication.
 
@@ -99,7 +99,7 @@ EPIC-009 Canonical Outcomes: [owned runner and collection contract](architecture
 | [TASK-043](roadmap/EPIC-010.md#task-043) | Implement installation-preserving relocation and rollback | TASK-042 | Active | Completed |
 | [TASK-044](roadmap/EPIC-010.md#task-044) | Qualify preservation, recovery and release packaging | TASK-041, TASK-043 | Active | Completed |
 | [TASK-045](roadmap/EPIC-010.md#task-045) | Prepare Aquarium adoption evidence and the cutover handoff | TASK-044 | Active | Completed |
-| [TASK-046](roadmap/EPIC-011.md#task-046) | Define the observer contract and attribution decisions | TASK-012, TASK-022, TASK-035, TASK-040 | Active | Planned |
+| [TASK-046](roadmap/EPIC-011.md#task-046) | Define the observer contract and attribution decisions | TASK-012, TASK-022, TASK-035, TASK-040 | Active | Completed |
 | [TASK-047](roadmap/EPIC-011.md#task-047) | Implement attribution on admissions and lock requests | TASK-046 | Active | Planned |
 | [TASK-048](roadmap/EPIC-011.md#task-048) | Expose attribution and active filters in read projections | TASK-047 | Active | Planned |
 | [TASK-049](roadmap/EPIC-011.md#task-049) | Implement the controller-wide change marker | TASK-046 | Active | Planned |
@@ -119,7 +119,7 @@ EPIC-010 Canonical Outcomes: [home and relocation contract](contracts/home-and-r
 
 ## v0.1.2 cockpit observer contract
 
-EPIC-011 is planned work with [Detailed SOT](TODO-COCKPIT-OBSERVER-CONTRACT.md). It adds optional attribution on Job admissions and lock requests, bounded reads of current state, a controller-wide blocking change marker and a published read-only observer profile for a same-user peer. TASK-046 records the contract decisions and each additive delta to the frozen F1 surface before any implementation; the frozen Job, result and envelope schemas do not change. Every mutation stays local-only. TASK-052 ends at a complete consumer handoff before Haepari v0.1.2 publication; consumer adoption and any installed-controller change are outside Epic acceptance. Which installation an observer binds remains an open question for Master, recorded in the Detailed SOT.
+EPIC-011 is planned work with [Detailed SOT](TODO-COCKPIT-OBSERVER-CONTRACT.md). It adds optional attribution on Job admissions and lock requests, bounded reads of current state, a controller-wide blocking change marker and a published read-only observer profile for a same-user peer. TASK-046 records the contract decisions and each additive delta to the frozen F1 surface before any implementation; the frozen Job, result and envelope schemas do not change. Every mutation stays local-only. TASK-052 ends at a complete consumer handoff before Haepari v0.1.2 publication; consumer adoption and any installed-controller change are outside Epic acceptance. Which installation an observer binds (Q7) is answered by D52 of the shared interface set: production Gul registers the system installation read-only by its root and pinned `installation_id`, while all development and testing use isolated installations. Upgrading or restarting the system controller stays outside this Epic. The Detailed SOT records the answer, and TASK-052 restates it in the consumer handoff.
 
 ## Contract freeze gates
 

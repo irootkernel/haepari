@@ -72,6 +72,15 @@ Design Revision 3.5. This table is bidirectional: search by requirement, impleme
 
 HP-REQ-082–087 and V66–V72 target v0.1.1. TASK-040 supplies contract definition and mapping only; downstream Tasks supply the stated runtime/qualification evidence. Existing rows and historical v0.1.0 meanings are unchanged.
 
+| HP-REQ-088 | TASK-046, TASK-047 | V73,V74 | contract review + fixture/unit and local integration |
+| HP-REQ-089 | TASK-046, TASK-048 | V75 | contract review + fixture/unit and local integration |
+| HP-REQ-090 | TASK-046, TASK-049 | V76 | contract review + fixture/unit and local integration |
+| HP-REQ-091 | TASK-046, TASK-050 | V77,V78 | contract review + fixture/unit, local integration and Gul reader check |
+| HP-REQ-092 | TASK-046, TASK-051 | V74,V79 | exact package/common gate + compatibility, migration and small running-VM observation |
+| HP-REQ-093 | TASK-046, TASK-052 | V80 | source-backed consumer packet review |
+
+HP-REQ-088–093 and V73–V80 target v0.1.2. TASK-046 supplies contract definition and mapping only; downstream Tasks supply the stated runtime/qualification evidence. Existing rows and historical v0.1.0 and v0.1.1 meanings are unchanged.
+
 ## Initial-slice and probe contributions
 
 TASK-033 implements the first slice of HP-REQ-007, 009, 010, 011, 012, 014, 015 and 016; the owning tasks harden the same path. TASK-034 contributes the UTM probe observations to HP-REQ-006 and HP-REQ-026. Freeze gates F1 (TASK-012), F2 (TASK-016) and F3 (TASK-020) complete HP-REQ-062.
