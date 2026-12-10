@@ -8,13 +8,26 @@ import (
 	"github.com/irootkernel/haepari/internal/managed"
 )
 
+// observerFlag reads an observer-reads/v1 opt-in. Absent is false; the only
+// accepted value is the literal 1, given once.
+func observerFlag(q url.Values, key string) (bool, error) {
+	values, ok := q[key]
+	if !ok {
+		return false, nil
+	}
+	if len(values) != 1 || values[0] != "1" {
+		return false, managed.ErrInvalid
+	}
+	return true, nil
+}
+
 func pageQuery(r *http.Request, jobs bool) (url.Values, int, error) {
 	q, err := url.ParseQuery(r.URL.RawQuery)
 	if err != nil {
 		return nil, 0, managed.ErrInvalid
 	}
 	for key, values := range q {
-		if len(values) != 1 || (key != "limit" && key != "cursor" && !(jobs && (key == "resource" || key == "state"))) {
+		if len(values) != 1 || (key != "limit" && key != "cursor" && !(jobs && (key == "resource" || key == "state" || key == "active" || key == "attribution"))) {
 			return nil, 0, managed.ErrInvalid
 		}
 	}
@@ -36,7 +49,33 @@ func (s *runtimeServer) jobsList(w http.ResponseWriter, r *http.Request) {
 		reject(w, "jobs.list", err)
 		return
 	}
-	page, err := s.ledger.JobsPage(managed.JobsQuery{Resource: q.Get("resource"), State: q.Get("state"), Cursor: q.Get("cursor"), Limit: limit})
+	active, err := observerFlag(q, "active")
+	if err != nil {
+		reject(w, "jobs.list", err)
+		return
+	}
+	attribution, err := observerFlag(q, "attribution")
+	if err != nil {
+		reject(w, "jobs.list", err)
+		return
+	}
+	// An empty state value is the existing "no filter"; only a selected state
+	// conflicts with the active filter.
+	if active && q.Get("state") != "" {
+		reject(w, "jobs.list", managed.ErrInvalid)
+		return
+	}
+	query := managed.JobsQuery{Resource: q.Get("resource"), State: q.Get("state"), Cursor: q.Get("cursor"), Limit: limit, Active: active}
+	if attribution {
+		page, err := s.ledger.AttributedJobsPage(query)
+		if err != nil {
+			reject(w, "jobs.list", err)
+			return
+		}
+		send(w, 200, "jobs.list", page, nil)
+		return
+	}
+	page, err := s.ledger.JobsPage(query)
 	if err != nil {
 		reject(w, "jobs.list", err)
 		return

@@ -232,7 +232,7 @@ func diagnosticHeaderTx(tx *sql.Tx) (DiagnosticConfig, error) {
 }
 
 func bindDiagnosticCursor(c pageCursor, kind, installation, resource string) error {
-	if c.Kind != kind || c.Installation != installation || c.Resource != resource || c.State != "" {
+	if c.Kind != kind || c.Installation != installation || c.Resource != resource || c.State != "" || c.Active {
 		return ErrInvalid
 	}
 	switch kind {

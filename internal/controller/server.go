@@ -10,6 +10,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -441,6 +442,14 @@ func randomID(prefix string) (string, error) {
 }
 func (s *runtimeServer) inspect(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
+	// The frozen route never read its query: only attribution is parsed, and
+	// a query the parser rejects or any other key is still ignored.
+	query, _ := url.ParseQuery(r.URL.RawQuery)
+	attribution, err := observerFlag(query, "attribution")
+	if err != nil {
+		reject(w, "inspect", err)
+		return
+	}
 	receipt, err := s.ledger.Snapshot(id)
 	if err != nil {
 		reject(w, "inspect", err)
@@ -471,6 +480,19 @@ func (s *runtimeServer) inspect(w http.ResponseWriter, r *http.Request) {
 		}
 		if len(supplementary) > 0 {
 			data["supplementary"] = supplementary
+		}
+	}
+	if attribution {
+		suite, refs, err := s.ledger.JobAttribution(id)
+		if err != nil {
+			reject(w, "inspect", err)
+			return
+		}
+		if suite != "" {
+			data["suite"] = suite
+		}
+		if len(refs) > 0 {
+			data["context_refs"] = refs
 		}
 	}
 	send(w, 200, "inspect", data, nil)

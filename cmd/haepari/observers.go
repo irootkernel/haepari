@@ -55,9 +55,12 @@ func list(kind string, args []string, stdout, stderr io.Writer) int {
 	limit := flags.Int("limit", 50, "page size, 1-100")
 	jsonFlag := flags.Bool("json", false, "JSON response")
 	resource, state := new(string), new(string)
+	active, attribution := new(bool), new(bool)
 	if kind == "jobs" {
 		resource = flags.String("resource", "", "resource filter")
 		state = flags.String("state", "", "Job state filter: queued, preparing, ready, running, awaiting_manual, cancelling, collecting, cleaning, settling, reconciling, finished")
+		active = flags.Bool("active", false, "only Jobs that are not finished; requires observer-reads/v1")
+		attribution = flags.Bool("attribution", false, "add suite and context_refs; requires observer-reads/v1")
 	}
 	if flags.Parse(args[1:]) != nil {
 		return 2
@@ -66,15 +69,25 @@ func list(kind string, args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "valid bounded page and --json required")
 		return 2
 	}
+	if *active && *state != "" {
+		fmt.Fprintln(stderr, "--active excludes --state")
+		return 2
+	}
 	c, code := connect(stderr)
 	if code != 0 {
 		return code
 	}
 	defer c.Close()
+	if (*active || *attribution) && !c.Supports(managed.ObserverReadsCapability) {
+		return capabilityRefusal(stderr, managed.ObserverReadsCapability)
+	}
 	var envelope client.Envelope
 	var err error
-	if kind == "jobs" {
-		_, envelope, err = c.Jobs(context.Background(), managed.JobsQuery{Resource: *resource, State: *state, Cursor: *cursor, Limit: *limit})
+	query := managed.JobsQuery{Resource: *resource, State: *state, Cursor: *cursor, Limit: *limit, Active: *active}
+	if kind == "jobs" && *attribution {
+		_, envelope, err = c.AttributedJobs(context.Background(), query)
+	} else if kind == "jobs" {
+		_, envelope, err = c.Jobs(context.Background(), query)
 	} else {
 		_, envelope, err = c.Resources(context.Background(), *cursor, *limit)
 	}

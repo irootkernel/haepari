@@ -310,7 +310,7 @@ def main() -> None:
         assert set(caps["capabilities"]) == {"managed-execution/v1", "durable-observation/v1", "advisory-lock/v1",
                                              "managed-recovery/v1", "artifact-delivery/v1", "evidence-retention/v1",
                                              "job-evidence-recovery/v1", "persistent-guest-identity/v1",
-                                             "attribution/v1"}
+                                             "attribution/v1", "observer-reads/v1"}
         machine_help = respond(minimal, "help", "--json")["data"]
         evidence["frozen_outputs"] = {"version": version, "capabilities": caps, "help": machine_help}
         usages = {entry["name"] + " " + entry["usage"] for entry in machine_help["commands"]}

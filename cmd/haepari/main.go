@@ -406,7 +406,8 @@ func submit(args []string, stdout, stderr io.Writer, blocking bool) int {
 	return verdictExit(result.FinalVerdict)
 }
 func inspect(args []string, stdout, stderr io.Writer) int {
-	if len(args) != 2 || args[1] != "--json" {
+	attribution, ok := inspectArgs(args)
+	if !ok {
 		fmt.Fprintln(stderr, "usage: haepari inspect <job-id> --json")
 		return 2
 	}
@@ -415,11 +416,37 @@ func inspect(args []string, stdout, stderr io.Writer) int {
 		return code
 	}
 	defer c.Close()
-	_, envelope, err := c.Inspect(context.Background(), args[0])
+	var envelope client.Envelope
+	var err error
+	if attribution {
+		if !c.Supports(managed.ObserverReadsCapability) {
+			return capabilityRefusal(stderr, managed.ObserverReadsCapability)
+		}
+		_, envelope, err = c.InspectAttributed(context.Background(), args[0])
+	} else {
+		_, envelope, err = c.Inspect(context.Background(), args[0])
+	}
 	if err != nil {
 		return clientFailure(stdout, stderr, envelope, err)
 	}
 	return emit(stdout, stderr, envelope)
+}
+
+// inspectArgs accepts <job-id> followed by --json, or by --json and
+// --attribution in either order, each once. An empty or dash-prefixed first
+// argument is never a Job id.
+func inspectArgs(args []string) (attribution, ok bool) {
+	if len(args) < 2 || len(args) > 3 || args[0] == "" || strings.HasPrefix(args[0], "-") {
+		return false, false
+	}
+	seen := map[string]bool{}
+	for _, arg := range args[1:] {
+		if arg != "--json" && arg != "--attribution" || seen[arg] {
+			return false, false
+		}
+		seen[arg] = true
+	}
+	return seen["--attribution"], seen["--json"]
 }
 func wait(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {

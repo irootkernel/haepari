@@ -101,6 +101,55 @@ func (c *Client) LocksPage(ctx context.Context, lock, cursor string, limit int) 
 	return data, env, err
 }
 
+// LocksQueryPage returns the legacy page; Active requires observer-reads/v1.
+func (c *Client) LocksQueryPage(ctx context.Context, q managed.LocksQuery) (managed.LockList, Envelope, error) {
+	var data managed.LockList
+	values, err := c.locksValues(q, false)
+	if err != nil {
+		return data, Envelope{}, err
+	}
+	env, err := c.call(ctx, "GET", "/v1/locks?"+values.Encode(), nil, &data)
+	return data, env, err
+}
+
+// AttributedLocksPage adds each request's recorded context references.
+func (c *Client) AttributedLocksPage(ctx context.Context, q managed.LocksQuery) (managed.AttributedLockList, Envelope, error) {
+	var data managed.AttributedLockList
+	values, err := c.locksValues(q, true)
+	if err != nil {
+		return data, Envelope{}, err
+	}
+	env, err := c.call(ctx, "GET", "/v1/locks?"+values.Encode(), nil, &data)
+	return data, env, err
+}
+
+// locksValues keeps the advisory-lock refusal first, so a controller without
+// locks returns the existing issue byte for byte.
+func (c *Client) locksValues(q managed.LocksQuery, attribution bool) (url.Values, error) {
+	if err := c.requireAdvisoryLock(); err != nil {
+		return nil, err
+	}
+	if q.Active || attribution {
+		if err := c.requireCapability(managed.ObserverReadsCapability); err != nil {
+			return nil, err
+		}
+	}
+	values := url.Values{"limit": {strconv.Itoa(q.Limit)}}
+	if q.LockID != "" {
+		values.Set("lock", q.LockID)
+	}
+	if q.Cursor != "" {
+		values.Set("cursor", q.Cursor)
+	}
+	if q.Active {
+		values.Set("active", "1")
+	}
+	if attribution {
+		values.Set("attribution", "1")
+	}
+	return values, nil
+}
+
 // CheckLockGrant uses a single read-only inspection of the selected installation.
 // Its Now and request deadlines come from the same view; the environment is only
 // a reference, never proof or permission to reacquire.

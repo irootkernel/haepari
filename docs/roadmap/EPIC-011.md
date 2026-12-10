@@ -63,20 +63,20 @@ Requirement coverage: HP-REQ-089.
 
 #### Implement
 
-- [ ] Return recorded references in Job listing and inspection and on lock request rows, and the submitted suite in Job listing and inspection, omitting absent values.
-- [ ] Add the selected active-state filters to lock and Job listing, with cursors bound to them.
+- [x] Return recorded references in Job listing and inspection and on lock request rows, and the submitted suite in Job listing and inspection, omitting absent values.
+- [x] Add the selected active-state filters to lock and Job listing, with cursors bound to them.
 
 #### Do not
 
-- [ ] Do not return the submitted spec, alter the frozen receipt or admission identity, or present an absent reference as a known empty value.
+- [x] Do not return the submitted spec, alter the frozen receipt or admission identity, or present an absent reference as a known empty value.
 
 #### Verify
 
-- [ ] Verify bounded pages of current entries over a long ended history, stable continuation while state changes, and unchanged output for existing callers.
+- [x] Verify bounded pages of current entries over a long ended history, stable continuation while state changes, and unchanged output for existing callers.
 
 #### Done when
 
-- [ ] An observer reads current occupancy, waiters and their attribution in bounded pages without walking history.
+- [x] An observer reads current occupancy, waiters and their attribution in bounded pages without walking history.
 
 ## TASK-049
 

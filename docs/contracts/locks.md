@@ -59,7 +59,7 @@ A lock resource has no adapter or execution mode. See the [lock resource example
 | `haepari lock keepalive <grant-id>` | Renew every `liveness_seconds / 3` until the grant ends, then exit. Stopping the process stops the renewals. |
 | `haepari lock release <grant-id> --json` | Release the grant. An exact replay of the caller's own release returns the original receipt and exits 0. Releasing a grant that ended some other way returns its terminal receipt and never touches a later grant. |
 | `haepari lock cancel <request-id> [--force --reason <text>] --json` | Remove a queued request. If the request is granted, release the grant in the same transaction. `--force` records an operator action and its reason. |
-| `haepari locks list [--lock <id>] [--limit <n>] [--cursor <cursor>] --json` | Show the installation ID and each lock ID, request ID, grant ID/generation, holder label and state, with waiters in FIFO order and every deadline. This supplies read-only inherited-grant validation. |
+| `haepari locks list [--lock <id>] [--active] [--attribution] [--limit <n>] [--cursor <cursor>] --json` | Show the installation ID and each lock ID, request ID, grant ID/generation, holder label and state, with waiters in FIFO order and every deadline. This supplies read-only inherited-grant validation. `--active` and `--attribution` require `observer-reads/v1`; see the list rules below. |
 | `haepari lock release <grant-id> --force --reason <text> --json` | Operator release. The receipt records the reason. |
 
 **Queue deadline.** A lock has no default queue deadline. A request waits until it is granted or cancelled, unless `acquire` sets `--queue-seconds`.
@@ -151,12 +151,19 @@ TASK-035 exposes the advisory commands through the existing version-1 Unix HTTP 
 | Wait/claim | `GET /v1/locks/requests/<id>/wait?timeout=<duration>`; a caller deadline from greater than zero through 24 h, default 5 min |
 | Renew/release | `POST /v1/locks/grants/<id>/renew` or `/release`; action body contains `force` and optional `reason`; renew forbids force/reason |
 | Cancel | `POST /v1/locks/requests/<id>/cancel`, with the same force/reason action shape |
-| Read-only list | `GET /v1/locks?lock=<id>&limit=<n>&cursor=<cursor>`; lock/cursor optional, limit 1–100/default 50 |
+| Read-only list | `GET /v1/locks?lock=<id>&limit=<n>&cursor=<cursor>&active=1&attribution=1`; lock/cursor/active/attribution optional, limit 1–100/default 50 |
 | Lock resource update/remove/recover | Existing `POST /v1/resources/<id>/<action>`; update has `spec` and `expected_revision`, remove has `expected_revision`, recover has `plan: true` and returns `UNSUPPORTED` |
 
 Lock replies contain `receipt` and `current`. Acquire replay preserves its original acquisition receipt; `current` records any subsequent grant, renewal or end. Release/cancel/expiry persist an immutable terminal receipt. A release replay exits 0 only for the same release action and force/reason; other ended releases exit 4. Cancellation that took effect or replays the same cancellation exits 0; a differently ended request exits 4. `keepalive` bounds its next timer by the returned liveness and maximum-hold deadlines, uses renew and stops with the mapped error when the grant ends (`LOCK_EXPIRED`, exit 2); deliberate interruption exits 6 and performs no release.
 
 List responses contain `installation_id`, effective `now`, FIFO-ordered `requests`, and explicit `more`/`next_cursor`. Cursors bind installation, lock filter and a fixed upper request sequence; a page reports current state in its own read view. Inherited validation walks bounded pages, validating the matching entry against that same page's effective time. It does not infer a grant from another page's clock. An unknown filter yields an empty list; an invalid or mismatched cursor fails rather than starting again. Replies remain within the native envelope bound.
+
+TASK-048 adds two optional list keys under `observer-reads/v1` and the [observer contract](observer.md#read-projections-and-active-filters). Each accepts only the literal `1`, once; any other value or a repeated key returns `INVALID_REQUEST`.
+
+- **Active filter.** `active=1` (`locks list --active`) returns only `queued` and `granted` requests, in request order, and combines with `lock`. It walks the schema-14 partial index of current requests, so ended history does not cost pages. Single-state paging of queued or granted requests alone is deliberately not provided.
+- **Opt-in rows.** `attribution=1` (`locks list --attribution`) adds `context_refs` after the row fields of each request that has refs and omits it otherwise. Without the opt-in, pages and rows are byte-identical to v0.1.1, because existing borrowers decode them as closed objects. Lock replies (`receipt` and `current`), the borrower checks and stored `request_json` never carry refs. A stored refs value that no longer decodes returns `STORAGE_UNAVAILABLE` with retry `reconcile` for the opted-in page only.
+- **Cursors.** The cursor binds `active` but not `attribution`. A page after `more: true` may have no requests when the remaining current requests ended between pages; it omits `more` and `next_cursor`.
+- **CLI.** The CLI checks `advisory-lock/v1` first, so that refusal is unchanged; `--active` or `--attribution` without `observer-reads/v1` then fails with the `UNSUPPORTED` issue and exit 2 before any list request.
 
 TASK-047 decodes `context_refs` outside the four-field `LockAcquireRequest` with the same exact-spelling, no-null and no-unknown-field rules, and validates it before the replay lookup and before any effect; a malformed array returns `INVALID_REQUEST` and consumes no key. The refs row is written in the transaction that creates the request. The existing 1 MiB-plus-4 KiB acquire body limit already fits 16 refs of 256 bytes. The CLI checks `advisory-lock/v1` first, so that refusal is unchanged; explicit refs without `attribution/v1` then fail with the `UNSUPPORTED` issue and exit 2 before any request, and ambient-only refs are omitted with one stderr line.
 
@@ -167,10 +174,3 @@ The foreground controller uses the read-only macOS `kern.wake_abs_time` marker, 
 ## Planned installation relocation boundary
 
 Under the [home and relocation contract](home-and-relocation.md), queued, unclaimed and current grants block relocation; ended request/grant histories and permanent receipts move unchanged. Installation-local locks do not coordinate two controllers against one physical VM. The operator must drain and pause shared use, verify development cleanup/pause and then hand back the resource. TASK-041/043 own those selected boundaries; no new lock API is introduced.
-
-## Selected for v0.1.2 (EPIC-011; implemented by TASK-048)
-
-This section is selected, not implemented. The [observer contract](observer.md) holds the complete rules, and each implementing Task moves its part into current-behavior text when it delivers. TASK-047's attribution on acquire is current behavior above. Without the new capabilities and opt-ins, lock commands, bodies, replies and exits behave as above.
-
-- **Opt-in rows (TASK-048, `observer-reads/v1`).** `GET /v1/locks?attribution=1` (`locks list --attribution`) adds `context_refs` to each row that has refs and omits it otherwise. Without the opt-in, pages and rows are byte-identical to v0.1.1, because existing borrowers decode them as closed objects. Lock replies (`receipt` and `current`) never carry refs.
-- **Active filter (TASK-048).** `GET /v1/locks?active=1` (`locks list --active`) returns only `queued` and `granted` requests and combines with `lock`. Both parameters accept only the literal `1`, once. The cursor binds `active` but not `attribution`. Single-state paging of queued or granted requests alone is deliberately not provided.

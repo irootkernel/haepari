@@ -5,6 +5,7 @@
 ### Added
 
 - Record optional context references on Job submissions and lock acquisitions through repeatable `--context-ref` and the CLI-only `AQUARIUM_CONTEXT`, gated on `attribution/v1`, outside every identity digest and first-writer-wins on replay. Storage migrates to private schema 14; earlier releases refuse the migrated store, so keep a backup before upgrading if a downgrade may be needed.
+- Show the submitted suite and recorded context references in `jobs list --attribution` and `inspect --attribution`, and the context references in `locks list --attribution`; list only current Jobs (not finished) or lock requests (queued or granted) with `--active`, in bounded pages with stable cursors that do not walk ended history. Both require `observer-reads/v1` and the matching `attribution=1` or `active=1` query keys; responses without them are unchanged.
 
 ## v0.1.1 - 2026-11-18
 

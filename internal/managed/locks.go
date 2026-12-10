@@ -67,6 +67,31 @@ type LockList struct {
 	More           bool          `json:"more,omitempty"`
 	NextCursor     string        `json:"next_cursor,omitempty"`
 }
+
+// LocksQuery selects one bounded lock-request page. Active keeps only queued
+// and granted requests and is bound into the cursor like the lock filter.
+type LocksQuery struct {
+	LockID string
+	Cursor string
+	Limit  int
+	Active bool
+}
+
+// AttributedLockRequest is the observer-reads/v1 opt-in list row. Only list
+// rows carry refs; replies and stored request_json never do.
+type AttributedLockRequest struct {
+	LockRequest
+	ContextRefs []string `json:"context_refs,omitempty"`
+}
+
+// AttributedLockList has the same keys and order as LockList.
+type AttributedLockList struct {
+	InstallationID string                  `json:"installation_id"`
+	Now            time.Time               `json:"now"`
+	Requests       []AttributedLockRequest `json:"requests"`
+	More           bool                    `json:"more,omitempty"`
+	NextCursor     string                  `json:"next_cursor,omitempty"`
+}
 type LockGrantReference struct {
 	InstallationID string `json:"installation_id"`
 	LockID         string `json:"lock_id"`
@@ -719,16 +744,59 @@ func (l *Ledger) lockAction(operation, id string, force bool, reason string, bor
 	}
 	return LockReply{receipt, r}, l.commit(tx)
 }
-func (l *Ledger) LocksList(lockID string) (LockList, error) { return l.locksPage(lockID, "", 0) }
-func (l *Ledger) LocksPage(lockID, cursor string, limit int) (LockList, error) {
-	if limit < 1 || limit > 100 {
-		return LockList{}, ErrInvalid
-	}
-	return l.locksPage(lockID, cursor, limit)
+
+// The lock page statements. The active walk is a range over the schema-14
+// partial index of queued and granted requests; its IN list is written exactly
+// as the index predicate so the forced index stays usable.
+const (
+	locksPageQuery       = `SELECT request_json FROM managed_lock_requests WHERE sequence>? AND sequence<=? AND (?='' OR lock_id=?) ORDER BY sequence`
+	activeLocksPageQuery = `SELECT request_json FROM managed_lock_requests INDEXED BY managed_lock_requests_active WHERE state IN ('queued','granted') AND sequence>? AND sequence<=? AND (?='' OR lock_id=?) ORDER BY sequence`
+)
+
+func (l *Ledger) LocksList(lockID string) (LockList, error) {
+	return legacyLockList(l.locksPage(LocksQuery{LockID: lockID}, false, false))
 }
-func (l *Ledger) locksPage(lockID, cursor string, limit int) (LockList, error) {
-	page := LockList{Requests: []LockRequest{}}
-	if lockID != "" && !identifier.MatchString(lockID) {
+func (l *Ledger) LocksPage(lockID, cursor string, limit int) (LockList, error) {
+	return legacyLockList(l.locksPage(LocksQuery{LockID: lockID, Cursor: cursor, Limit: limit}, true, false))
+}
+
+// LocksQueryPage is the legacy-shaped page with the optional active filter.
+func (l *Ledger) LocksQueryPage(q LocksQuery) (LockList, error) {
+	return legacyLockList(l.locksPage(q, true, false))
+}
+
+// AttributedLocksPage adds each request's recorded context references.
+func (l *Ledger) AttributedLocksPage(q LocksQuery) (AttributedLockList, error) {
+	page, err := l.locksPage(q, true, true)
+	if err != nil {
+		return AttributedLockList{Requests: []AttributedLockRequest{}}, err
+	}
+	return page, nil
+}
+
+func legacyLockList(page AttributedLockList, err error) (LockList, error) {
+	if err != nil {
+		return LockList{Requests: []LockRequest{}}, err
+	}
+	legacy := LockList{InstallationID: page.InstallationID, Now: page.Now, Requests: make([]LockRequest, 0, len(page.Requests)), More: page.More, NextCursor: page.NextCursor}
+	for _, r := range page.Requests {
+		legacy.Requests = append(legacy.Requests, r.LockRequest)
+	}
+	return legacy, nil
+}
+
+// locksPage serves every lock list. limited callers page with 1-100 rows;
+// the unlimited legacy list (limited=false) returns every matching request.
+func (l *Ledger) locksPage(q LocksQuery, limited, attributed bool) (AttributedLockList, error) {
+	page := AttributedLockList{Requests: []AttributedLockRequest{}}
+	limit := 0
+	if limited {
+		if q.Limit < 1 || q.Limit > 100 {
+			return page, ErrInvalid
+		}
+		limit = q.Limit
+	}
+	if q.LockID != "" && !identifier.MatchString(q.LockID) {
 		return page, ErrInvalid
 	}
 	tx, err := l.db.BeginTx(context.Background(), &sql.TxOptions{ReadOnly: true})
@@ -744,20 +812,23 @@ func (l *Ledger) locksPage(lockID, cursor string, limit int) (LockList, error) {
 	if err != nil {
 		return page, err
 	}
-	c := pageCursor{Kind: "locks", Installation: page.InstallationID, Resource: lockID}
-	if cursor != "" {
-		c, err = decodePageCursor(cursor)
+	c := pageCursor{Kind: "locks", Installation: page.InstallationID, Resource: q.LockID, Active: q.Active}
+	if q.Cursor != "" {
+		c, err = decodePageCursor(q.Cursor)
 		if err != nil {
 			return page, err
 		}
-		if c.Kind != "locks" || c.Installation != page.InstallationID || c.Resource != lockID || c.State != "" || c.LastID != "" || c.UpperID != "" || c.Last <= 0 || c.Upper < c.Last {
+		if c.Kind != "locks" || c.Installation != page.InstallationID || c.Resource != q.LockID || c.State != "" || c.Active != q.Active || c.LastID != "" || c.UpperID != "" || c.Last <= 0 || c.Upper < c.Last {
 			return page, ErrInvalid
 		}
 	} else if err = tx.QueryRow(`SELECT COALESCE(MAX(sequence),0) FROM managed_lock_requests`).Scan(&c.Upper); err != nil {
 		return page, err
 	}
-	query := `SELECT request_json FROM managed_lock_requests WHERE sequence>? AND sequence<=? AND (?='' OR lock_id=?) ORDER BY sequence`
-	args := []any{c.Last, c.Upper, lockID, lockID}
+	query := locksPageQuery
+	if q.Active {
+		query = activeLocksPageQuery
+	}
+	args := []any{c.Last, c.Upper, q.LockID, q.LockID}
 	if limit > 0 {
 		query += ` LIMIT ?`
 		args = append(args, limit+1)
@@ -766,12 +837,19 @@ func (l *Ledger) locksPage(lockID, cursor string, limit int) (LockList, error) {
 	if err != nil {
 		return page, err
 	}
+	page.Requests = make([]AttributedLockRequest, 0, len(requests))
 	for i, r := range requests {
 		if limit > 0 && i == limit {
 			page.More = true
 			break
 		}
-		page.Requests = append(page.Requests, r)
+		row := AttributedLockRequest{LockRequest: r}
+		if attributed {
+			if row.ContextRefs, err = contextRefsTx(tx, "lock", r.RequestID); err != nil {
+				return page, fmt.Errorf("stored context refs for lock request %s are unreadable: %v", r.RequestID, err)
+			}
+		}
+		page.Requests = append(page.Requests, row)
 		c.Last = r.Sequence
 	}
 	if page.More {

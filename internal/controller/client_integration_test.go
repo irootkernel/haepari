@@ -58,7 +58,7 @@ var _ = ginkgo.Describe("Task008ClientProtocol", ginkgo.Label("integration"), fu
 		defer ranged.Close()
 		gomega.Expect(ranged.Hello.Version).To(gomega.Equal(1))
 		gomega.Expect(ranged.Hello.InstallationID).To(gomega.Equal(c.Hello.InstallationID))
-		gomega.Expect(ranged.Hello.Capabilities).To(gomega.ConsistOf("managed-execution/v1", "durable-observation/v1", "advisory-lock/v1", "managed-recovery/v1", "artifact-delivery/v1", "evidence-retention/v1", "job-evidence-recovery/v1", "persistent-guest-identity/v1", "attribution/v1"))
+		gomega.Expect(ranged.Hello.Capabilities).To(gomega.ConsistOf("managed-execution/v1", "durable-observation/v1", "advisory-lock/v1", "managed-recovery/v1", "artifact-delivery/v1", "evidence-retention/v1", "job-evidence-recovery/v1", "persistent-guest-identity/v1", "attribution/v1", "observer-reads/v1"))
 		_, e = client.ConnectRange(context.Background(), s.root, 2, 3)
 		var issue *client.Issue
 		gomega.Expect(errors.As(e, &issue)).To(gomega.BeTrue())
@@ -166,7 +166,7 @@ var _ = ginkgo.Describe("Task008ClientProtocol", ginkgo.Label("integration"), fu
 		resources, _, e := c.Resources(context.Background(), "", 1)
 		gomega.Expect(e).NotTo(gomega.HaveOccurred())
 		gomega.Expect(resources.Resources).To(gomega.HaveLen(1))
-		for _, path := range []string{"/v1/jobs?limit=1&limit=2", "/v1/jobs?limit=", "/v1/jobs?unknown=true", "/v1/resources?state=queued", "/v1/resources?cursor=x&cursor=y", "/v1/jobs?limit=1;state=queued"} {
+		for _, path := range []string{"/v1/jobs?limit=1&limit=2", "/v1/jobs?limit=", "/v1/jobs?unknown=true", "/v1/resources?state=queued", "/v1/resources?cursor=x&cursor=y", "/v1/jobs?limit=1;state=queued", "/v1/resources?active=1", "/v1/resources?attribution=1"} {
 			request, err := http.NewRequest("GET", "http://haepari"+path, nil)
 			gomega.Expect(err).NotTo(gomega.HaveOccurred())
 			request.Header.Set("X-Haepari-Protocol", protocol)

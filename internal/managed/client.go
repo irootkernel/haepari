@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 )
 
@@ -82,6 +83,7 @@ type JobsQuery struct {
 	State    string `json:"state,omitempty"`
 	Cursor   string `json:"cursor,omitempty"`
 	Limit    int    `json:"limit"`
+	Active   bool   `json:"active,omitempty"`
 }
 type JobEntry struct {
 	Receipt       Receipt `json:"receipt"`
@@ -93,6 +95,22 @@ type JobsPage struct {
 	NextCursor string     `json:"next_cursor,omitempty"`
 	More       bool       `json:"more"`
 }
+
+// AttributedJobEntry is the observer-reads/v1 opt-in row. The embedded legacy
+// entry keeps its exact keys; suite and context_refs are omitted when absent,
+// so an unattributed row marshals to the legacy bytes.
+type AttributedJobEntry struct {
+	JobEntry
+	Suite       string   `json:"suite,omitempty"`
+	ContextRefs []string `json:"context_refs,omitempty"`
+}
+
+// AttributedJobsPage has the same keys and order as JobsPage.
+type AttributedJobsPage struct {
+	Jobs       []AttributedJobEntry `json:"jobs"`
+	NextCursor string               `json:"next_cursor,omitempty"`
+	More       bool                 `json:"more"`
+}
 type ResourcesPage struct {
 	Resources  []ResourceStatus `json:"resources"`
 	NextCursor string           `json:"next_cursor,omitempty"`
@@ -103,6 +121,7 @@ type pageCursor struct {
 	Installation string `json:"installation"`
 	Resource     string `json:"resource,omitempty"`
 	State        string `json:"state,omitempty"`
+	Active       bool   `json:"active,omitempty"`
 	Last         int64  `json:"last,omitempty"`
 	Upper        int64  `json:"upper,omitempty"`
 	LastID       string `json:"last_id,omitempty"`
@@ -133,11 +152,52 @@ func installationTx(tx *sql.Tx) (string, error) {
 	return id, e
 }
 
+// maxJobsPageBytes bounds the marshaled entries of one Job page, measured on
+// the shape actually sent, so attribution counts against the same budget.
+const maxJobsPageBytes = 3 << 20
+
+// The page statements are constants so tests explain exactly what runs.
+// jobsPageQuery is the unfiltered and state-filtered walk. The active walk and
+// the queue position drive from the schema-14 partial index over unfinished
+// Jobs: INDEXED BY fails at prepare time instead of falling back to a scan,
+// the j.state term matches the index predicate, and CROSS JOIN keeps the index
+// as the outer loop, so their cost follows current Jobs, not ended history.
+const (
+	jobsPageQuery       = `SELECT a.sequence,a.job_id FROM managed_admissions a LEFT JOIN managed_jobs j ON j.id=a.job_id WHERE a.sequence>? AND a.sequence<=? AND (?='' OR json_extract(a.spec_json,'$.resource_id')=?) AND (?='' OR COALESCE(j.state,'finished')=?) ORDER BY a.sequence LIMIT ?`
+	activeJobsPageQuery = `SELECT a.sequence,a.job_id FROM managed_jobs AS j INDEXED BY managed_jobs_unfinished CROSS JOIN managed_admissions AS a WHERE j.state!='finished' AND a.job_id=j.id AND a.sequence>? AND a.sequence<=? AND (?='' OR json_extract(a.spec_json,'$.resource_id')=?) ORDER BY a.sequence LIMIT ?`
+	queuePositionQuery  = `SELECT COUNT(*)+1 FROM managed_jobs AS j INDEXED BY managed_jobs_unfinished CROSS JOIN managed_admissions AS a WHERE j.state!='finished' AND a.job_id=j.id AND j.resource_id=? AND j.state='queued' AND a.sequence<?`
+)
+
+// JobsPage returns the frozen v0.1.1 page shape.
 func (l *Ledger) JobsPage(q JobsQuery) (JobsPage, error) {
-	page := JobsPage{Jobs: []JobEntry{}}
-	if q.Limit < 1 || q.Limit > 100 || q.Resource != "" && !identifier.MatchString(q.Resource) || q.State != "" && !oneOf(q.State, "queued", "preparing", "ready", "running", "awaiting_manual", "cancelling", "collecting", "cleaning", "settling", "reconciling", "finished") {
+	page, err := l.jobsPage(q, false)
+	if err != nil {
+		return JobsPage{Jobs: []JobEntry{}}, err
+	}
+	legacy := JobsPage{Jobs: make([]JobEntry, 0, len(page.Jobs)), NextCursor: page.NextCursor, More: page.More}
+	for _, item := range page.Jobs {
+		legacy.Jobs = append(legacy.Jobs, item.JobEntry)
+	}
+	return legacy, nil
+}
+
+// AttributedJobsPage adds the submitted suite and recorded context references
+// to each entry. Cursors are shared with JobsPage: attribution is a projection,
+// not a filter.
+func (l *Ledger) AttributedJobsPage(q JobsQuery) (AttributedJobsPage, error) {
+	page, err := l.jobsPage(q, true)
+	if err != nil {
+		return AttributedJobsPage{Jobs: []AttributedJobEntry{}}, err
+	}
+	return page, nil
+}
+
+func (l *Ledger) jobsPage(q JobsQuery, attributed bool) (AttributedJobsPage, error) {
+	page := AttributedJobsPage{Jobs: []AttributedJobEntry{}}
+	if q.Limit < 1 || q.Limit > 100 || q.Resource != "" && !identifier.MatchString(q.Resource) || q.State != "" && !oneOf(q.State, "queued", "preparing", "ready", "running", "awaiting_manual", "cancelling", "collecting", "cleaning", "settling", "reconciling", "finished") || q.Active && q.State != "" {
 		return page, ErrInvalid
 	}
+	page.Jobs = make([]AttributedJobEntry, 0, q.Limit)
 	tx, e := l.db.BeginTx(context.Background(), &sql.TxOptions{ReadOnly: true})
 	if e != nil {
 		return page, e
@@ -147,19 +207,24 @@ func (l *Ledger) JobsPage(q JobsQuery) (JobsPage, error) {
 	if e != nil {
 		return page, e
 	}
-	c := pageCursor{Kind: "jobs", Installation: installation, Resource: q.Resource, State: q.State}
+	c := pageCursor{Kind: "jobs", Installation: installation, Resource: q.Resource, State: q.State, Active: q.Active}
 	if q.Cursor != "" {
 		c, e = decodePageCursor(q.Cursor)
 		if e != nil {
 			return page, e
 		}
-		if c.Kind != "jobs" || c.Installation != installation || c.Resource != q.Resource || c.State != q.State || c.Last < 0 || c.Upper < c.Last || c.LastID != "" || c.UpperID != "" {
+		if c.Kind != "jobs" || c.Installation != installation || c.Resource != q.Resource || c.State != q.State || c.Active != q.Active || c.Last < 0 || c.Upper < c.Last || c.LastID != "" || c.UpperID != "" {
 			return page, ErrInvalid
 		}
 	} else if e = tx.QueryRow(`SELECT COALESCE(MAX(sequence),0) FROM managed_admissions`).Scan(&c.Upper); e != nil {
 		return page, e
 	}
-	rows, e := tx.Query(`SELECT a.sequence,a.job_id FROM managed_admissions a LEFT JOIN managed_jobs j ON j.id=a.job_id WHERE a.sequence>? AND a.sequence<=? AND (?='' OR json_extract(a.spec_json,'$.resource_id')=?) AND (?='' OR COALESCE(j.state,'finished')=?) ORDER BY a.sequence LIMIT ?`, c.Last, c.Upper, q.Resource, q.Resource, q.State, q.State, q.Limit+1)
+	var rows *sql.Rows
+	if q.Active {
+		rows, e = tx.Query(activeJobsPageQuery, c.Last, c.Upper, q.Resource, q.Resource, q.Limit+1)
+	} else {
+		rows, e = tx.Query(jobsPageQuery, c.Last, c.Upper, q.Resource, q.Resource, q.State, q.State, q.Limit+1)
+	}
 	if e != nil {
 		return page, e
 	}
@@ -191,9 +256,9 @@ func (l *Ledger) JobsPage(q JobsQuery) (JobsPage, error) {
 		if e != nil {
 			return page, e
 		}
-		item := JobEntry{Receipt: receipt}
+		item := AttributedJobEntry{JobEntry: JobEntry{Receipt: receipt}}
 		if receipt.JobState == "queued" {
-			if e = tx.QueryRow(`SELECT COUNT(*)+1 FROM managed_jobs j JOIN managed_admissions a ON a.job_id=j.id WHERE j.resource_id=? AND j.state='queued' AND a.sequence<?`, receipt.ResourceID, x.sequence).Scan(&item.QueuePosition); e != nil {
+			if e = tx.QueryRow(queuePositionQuery, receipt.ResourceID, x.sequence).Scan(&item.QueuePosition); e != nil {
 				return page, e
 			}
 		}
@@ -208,14 +273,19 @@ func (l *Ledger) JobsPage(q JobsQuery) (JobsPage, error) {
 			}
 			item.Result = &result
 		}
+		if attributed {
+			if item.Suite, item.ContextRefs, e = jobAttributionTx(tx, x.id); e != nil {
+				return page, e
+			}
+		}
 		raw, e := json.Marshal(item)
 		if e != nil {
 			return page, e
 		}
-		if len(raw) > 3<<20 {
+		if len(raw) > maxJobsPageBytes {
 			return page, fmt.Errorf("job exceeds bounded page")
 		}
-		if size+len(raw) > 3<<20 {
+		if size+len(raw) > maxJobsPageBytes {
 			page.More = true
 			break
 		}
@@ -227,6 +297,45 @@ func (l *Ledger) JobsPage(q JobsQuery) (JobsPage, error) {
 		page.NextCursor = encodePageCursor(c)
 	}
 	return page, nil
+}
+
+// JobAttribution returns the submitted suite and the recorded context
+// references of one Job. Both survive purge.
+func (l *Ledger) JobAttribution(jobID string) (string, []string, error) {
+	tx, err := l.db.BeginTx(context.Background(), &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return "", nil, err
+	}
+	defer tx.Rollback()
+	return jobAttributionTx(tx, jobID)
+}
+
+// jobAttributionTx reads the suite from the preserved canonical spec and the
+// refs from TASK-047's table. A stored value that does not decode is storage
+// uncertainty, never a caller error, so no error here wraps ErrInvalid.
+func jobAttributionTx(tx *sql.Tx, jobID string) (string, []string, error) {
+	var kind, suite sql.NullString
+	if err := tx.QueryRow(`SELECT json_type(spec_json,'$.suite'),json_extract(spec_json,'$.suite') FROM managed_admissions WHERE job_id=?`, jobID).Scan(&kind, &suite); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			if err := checkJobAdmissionLossTx(tx, jobID); err != nil {
+				return "", nil, err
+			}
+			return "", nil, ErrNotFound
+		}
+		return "", nil, fmt.Errorf("stored suite for %s is unreadable: %v", jobID, err)
+	}
+	switch {
+	case !kind.Valid:
+		suite.String = ""
+	case kind.String == "text" && suite.Valid && identifier.MatchString(suite.String):
+	default:
+		return "", nil, fmt.Errorf("stored suite for %s is invalid", jobID)
+	}
+	refs, err := contextRefsTx(tx, "job", jobID)
+	if err != nil {
+		return "", nil, fmt.Errorf("stored context refs for %s are unreadable: %v", jobID, err)
+	}
+	return suite.String, refs, nil
 }
 
 func (l *Ledger) ResourcesPage(cursor string, limit int) (ResourcesPage, error) {
@@ -249,7 +358,7 @@ func (l *Ledger) ResourcesPage(cursor string, limit int) (ResourcesPage, error) 
 		if e != nil {
 			return page, e
 		}
-		if c.Kind != "resources" || c.Installation != installation || c.Resource != "" || c.State != "" || c.Last != 0 || c.Upper != 0 || c.LastID == "" || c.UpperID < c.LastID {
+		if c.Kind != "resources" || c.Installation != installation || c.Resource != "" || c.State != "" || c.Active || c.Last != 0 || c.Upper != 0 || c.LastID == "" || c.UpperID < c.LastID {
 			return page, ErrInvalid
 		}
 	} else if e = tx.QueryRow(`SELECT COALESCE(MAX(id),'') FROM managed_resources`).Scan(&c.UpperID); e != nil {

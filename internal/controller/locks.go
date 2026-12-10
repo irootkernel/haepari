@@ -105,10 +105,20 @@ func (s *runtimeServer) locksList(w http.ResponseWriter, r *http.Request) {
 	}
 	limit := 50
 	for k, v := range q {
-		if len(v) != 1 || (k != "lock" && k != "cursor" && k != "limit") {
+		if len(v) != 1 || (k != "lock" && k != "cursor" && k != "limit" && k != "active" && k != "attribution") {
 			reject(w, "locks.list", managed.ErrInvalid)
 			return
 		}
+	}
+	active, err := observerFlag(q, "active")
+	if err != nil {
+		reject(w, "locks.list", err)
+		return
+	}
+	attribution, err := observerFlag(q, "attribution")
+	if err != nil {
+		reject(w, "locks.list", err)
+		return
 	}
 	if q.Get("lock") != "" && !managed.ValidRequestKey(q.Get("lock")) {
 		reject(w, "locks.list", managed.ErrInvalid)
@@ -121,7 +131,17 @@ func (s *runtimeServer) locksList(w http.ResponseWriter, r *http.Request) {
 		reject(w, "locks.list", managed.ErrInvalid)
 		return
 	}
-	data, err := s.ledger.LocksPage(q.Get("lock"), q.Get("cursor"), limit)
+	query := managed.LocksQuery{LockID: q.Get("lock"), Cursor: q.Get("cursor"), Limit: limit, Active: active}
+	if attribution {
+		data, err := s.ledger.AttributedLocksPage(query)
+		if err != nil {
+			reject(w, "locks.list", err)
+			return
+		}
+		sendLock(w, "locks.list", data)
+		return
+	}
+	data, err := s.ledger.LocksQueryPage(query)
 	if err != nil {
 		reject(w, "locks.list", err)
 		return

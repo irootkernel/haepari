@@ -140,7 +140,7 @@ The D-26 differences, each a named Gul E27-T1 item that TASK-052 raises:
 
 1. The marker is enveloped, so Gul unwraps `data`.
 2. `locks.list` uses `active=1`, not `state`.
-3. Reads require the `attribution=1` opt-in, sent only after `observer-reads/v1` appears in Describe `capabilities`.
+3. Reads require the `attribution=1` opt-in. Both `attribution=1` and `active=1` are sent only after `observer-reads/v1` appears in Describe `capabilities`.
 4. `RECOVERY_BLOCKED` is a sixth code.
 5. The id is `doctor`, not `resource.doctor`.
 6. There are two extra capabilities. `attribution/v1` covers writes only; reads go under `observer-reads/v1`, unlike Gul's draft comment.
@@ -149,6 +149,8 @@ The D-26 differences, each a named Gul E27-T1 item that TASK-052 raises:
 9. Jobs `active=1` covers every non-finished state; Gul's fixture filters only `queued` and `running`.
 10. Describe lists all 12 capabilities and `content_origins: []`.
 11. `peer_check: uid` is advertised on darwin only.
+
+TASK-048 checked items 2, 3 and 9 against Gul `062c52b`, read only. Gul sends `active=1` on `jobs.list` without checking any capability (`frontend/src/resources-client.ts:72`). It never sends `attribution=1`, although it reads `suite` and `context_refs` from Job entries and lock rows (`frontend/src/resources-model.ts:94,106`). Its provisional contract expects `locks.list` to accept `state=queued|granted` (`internal/cockpit/contracts/haepariobserver/contract.json:143-157`). TASK-052 therefore asks Gul to add `attribution=1` on `jobs.list`, `inspect` and `locks.list`; to gate both `attribution=1` and `active=1` on `observer-reads/v1`, which changes its current ungated `active=1`; and to use `active=1`, not `state`, on `locks.list`.
 
 ### Deliberate narrowings
 

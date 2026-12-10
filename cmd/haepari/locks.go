@@ -165,6 +165,8 @@ func locksList(args []string, stdout, stderr io.Writer) int {
 	jsonFlag := flags.Bool("json", false, "JSON response")
 	limit := flags.Int("limit", 50, "bounded page size,1..100")
 	cursor := flags.String("cursor", "", "page continuation")
+	active := flags.Bool("active", false, "only queued and granted requests; requires observer-reads/v1")
+	attribution := flags.Bool("attribution", false, "add context_refs to each request; requires observer-reads/v1")
 	if flags.Parse(args[1:]) != nil || flags.NArg() != 0 || !*jsonFlag || *limit < 1 || *limit > 100 || *lock != "" && !managed.ValidRequestKey(*lock) {
 		return 2
 	}
@@ -173,7 +175,22 @@ func locksList(args []string, stdout, stderr io.Writer) int {
 		return code
 	}
 	defer c.Close()
-	_, envelope, err := c.LocksPage(context.Background(), *lock, *cursor, *limit)
+	// Without advisory-lock/v1 the client returns the existing refusal first,
+	// byte for byte, so the observer capability is checked only after it.
+	if (*active || *attribution) && c.Supports("advisory-lock/v1") && !c.Supports(managed.ObserverReadsCapability) {
+		return capabilityRefusal(stderr, managed.ObserverReadsCapability)
+	}
+	query := managed.LocksQuery{LockID: *lock, Cursor: *cursor, Limit: *limit, Active: *active}
+	var envelope client.Envelope
+	var err error
+	switch {
+	case *attribution:
+		_, envelope, err = c.AttributedLocksPage(context.Background(), query)
+	case *active:
+		_, envelope, err = c.LocksQueryPage(context.Background(), query)
+	default:
+		_, envelope, err = c.LocksPage(context.Background(), *lock, *cursor, *limit)
+	}
 	if err != nil {
 		return clientFailure(stdout, stderr, envelope, err)
 	}

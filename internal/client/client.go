@@ -188,6 +188,23 @@ func (c *Client) Inspect(ctx context.Context, id string) (Inspection, Envelope, 
 	envelope, err := c.call(ctx, "GET", "/v1/jobs/"+url.PathEscape(id), nil, &data)
 	return data, envelope, err
 }
+
+// AttributedInspection is the observer-reads/v1 opt-in inspect body.
+type AttributedInspection struct {
+	Inspection
+	Suite       string   `json:"suite,omitempty"`
+	ContextRefs []string `json:"context_refs,omitempty"`
+}
+
+// InspectAttributed requires observer-reads/v1 and sends no request without it.
+func (c *Client) InspectAttributed(ctx context.Context, id string) (AttributedInspection, Envelope, error) {
+	var data AttributedInspection
+	if err := c.requireCapability(managed.ObserverReadsCapability); err != nil {
+		return data, Envelope{}, err
+	}
+	envelope, err := c.call(ctx, "GET", "/v1/jobs/"+url.PathEscape(id)+"?attribution=1", nil, &data)
+	return data, envelope, err
+}
 func (c *Client) Wait(ctx context.Context, id string, timeout time.Duration) (managed.Result, Envelope, error) {
 	var result managed.Result
 	if timeout <= 0 {
