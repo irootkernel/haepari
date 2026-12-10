@@ -74,6 +74,14 @@ This document owns small follow-up checks intentionally postponed from current w
 - **Re-entry condition:** Before relying on the refusal against a real second local account, or when a regression report involves a different-UID caller, arrange an authorized second-account or `sudo` observation against an isolated controller.
 - **Verification if selected:** Connect from a different UID to an isolated controller's socket whose file modes admit that user; expect the connection to close before any reply while a same-UID `hello` on the same server still succeeds.
 
+## DF-014: Periodic clock-discontinuity diagnostics
+
+- **Disposition:** Pre-existing behavior recorded by TASK-049 under D-CO-17; the change marker itself is complete. No current correctness or release obligation is deferred.
+- **Owner:** Haepari maintainer, with TASK-049 owning the [change marker](contracts/observer.md#change-marker) and TASK-052 carrying the behavior to the consumer handoff.
+- **Reason:** Periodic reconciliation runs once per second. For an interrupted local Job that is reconciling while the wall clock is behind a phase time it recorded, it commits a Job revision and a `clock_discontinuity` event, then stops. The mutation key includes the recovery digest, which that commit changes, so the next pass commits again until the clock passes the recorded time. Each commit is visible, so the marker advances about once per second per such Job. A consumer that checks for wake storms sees this as real progress.
+- **Re-entry condition:** Before relying on a no-storm bound during a backward clock step, or when a consumer reports repeated advances from one reconciling Job, consider recording the diagnostic once per recorded phase time instead of once per pass.
+- **Verification if selected:** With an isolated fixture whose recorded phase time is ahead of the clock, expect one `clock_discontinuity` event for that time, an unchanged marker on later passes, and the existing blocked recovery and Job identity.
+
 Master approved the original TASK-016 deferrals on 2026-10-05. On 2026-10-12, Design Revision 3.5 removed DF-001–003 from TASK-027 obligations and kept DF-004 optional under [ADR-0020](architecture-decision-records/0020-local-development-scope.md). All four are unobserved optional hardening, not passing evidence or v0.1.0 blockers. Their historical TASK-016 acceptance and uncertainty are unchanged.
 
 ## DF-001: Real DHCP lease-expiry rejection

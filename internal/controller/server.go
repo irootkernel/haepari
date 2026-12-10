@@ -54,6 +54,7 @@ type runtimeServer struct {
 	// Test barrier after a replay miss, before observing readiness. Nil in production.
 	beforeAvailabilityObservation func()
 	beforeWaitRead                func() // nil in production; subscribe/read race barrier
+	beforeChangesWait             func() // nil in production; marker read/wait race barrier
 }
 
 func newRuntime(root state.Root, ledger *managed.Ledger, store *snapshot.Store) (*runtimeServer, error) {
@@ -198,6 +199,7 @@ func (s *runtimeServer) routes() http.Handler {
 	mux.HandleFunc("GET /v1/locks/requests/{id}/wait", s.lockWait)
 	mux.HandleFunc("POST /v1/locks/requests/{id}/cancel", s.lockCancel)
 	mux.HandleFunc("POST /v1/locks/grants/{id}/{action}", s.lockGrantAction)
+	mux.HandleFunc("GET /v1/changes/wait", s.changesWait)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		minimum, minErr := strconv.Atoi(r.Header.Get("X-Haepari-Protocol-Min"))
 		maximum, maxErr := strconv.Atoi(r.Header.Get("X-Haepari-Protocol-Max"))

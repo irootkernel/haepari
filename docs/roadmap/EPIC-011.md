@@ -86,20 +86,20 @@ Requirement coverage: HP-REQ-090.
 
 #### Implement
 
-- [ ] Deliver the blocking change-marker read over the Unix socket and the CLI, built on the existing commit generation, with a restart epoch and a bounded caller timeout.
-- [ ] Advertise the selected capability and document the marker as a wake-up signal only.
+- [x] Deliver the blocking change-marker read over the Unix socket and the CLI, built on the existing commit generation, with a restart epoch and a bounded caller timeout.
+- [x] Advertise the selected capability and document the marker as a wake-up signal only.
 
 #### Do not
 
-- [ ] Do not add a polling contract, a durable change history, a data-carrying stream or a new scheduler signal, and do not treat the marker as progress or authority.
+- [x] Do not add a polling contract, a durable change history, a data-carrying stream or a new scheduler signal, and do not treat the marker as progress or authority.
 
 #### Verify
 
-- [ ] Verify that no committed change is lost between a read and a wait, that a restart appears as a new epoch, that clock-only progress wakes nobody, and that timeouts and nested-caller rules hold.
+- [x] Verify that no committed change is lost between a read and a wait, that a restart appears as a new epoch, that clock-only progress wakes nobody, and that timeouts and nested-caller rules hold.
 
 #### Done when
 
-- [ ] An observer detects controller-wide change without status polling and the existing wait and follow behavior is unchanged.
+- [x] An observer detects controller-wide change without status polling and the existing wait and follow behavior is unchanged.
 
 ## TASK-050
 

@@ -102,7 +102,7 @@ EPIC-009 Canonical Outcomes: [owned runner and collection contract](architecture
 | [TASK-046](roadmap/EPIC-011.md#task-046) | Define the observer contract and attribution decisions | TASK-012, TASK-022, TASK-035, TASK-040 | Active | Completed |
 | [TASK-047](roadmap/EPIC-011.md#task-047) | Implement attribution on admissions and lock requests | TASK-046 | Active | Completed |
 | [TASK-048](roadmap/EPIC-011.md#task-048) | Expose attribution and active filters in read projections | TASK-047 | Active | Completed |
-| [TASK-049](roadmap/EPIC-011.md#task-049) | Implement the controller-wide change marker | TASK-046 | Active | Planned |
+| [TASK-049](roadmap/EPIC-011.md#task-049) | Implement the controller-wide change marker | TASK-046 | Active | Completed |
 | [TASK-050](roadmap/EPIC-011.md#task-050) | Publish the observer profile and enforce peer ownership | TASK-048, TASK-049 | Active | Planned |
 | [TASK-051](roadmap/EPIC-011.md#task-051) | Qualify observer compatibility, migration and the release candidate | TASK-050 | Active | Planned |
 | [TASK-052](roadmap/EPIC-011.md#task-052) | Deliver the observer consumer handoff | TASK-051 | Active | Planned |

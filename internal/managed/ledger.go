@@ -22,6 +22,8 @@ type Ledger struct {
 	transactionBoundary func(string) // nil in production; crash probes surround the real commit
 	changesMu           sync.Mutex
 	changes             chan struct{}
+	epoch               string // immutable after NewLedger; never persisted
+	generation          uint64 // guarded by changesMu; counted commits only
 	lockClock           func() (time.Time, string, error)
 	// legacyFixtureBounds is false after NewLedger. Only UseLegacyFixtureBounds
 	// selects the historical caps for an isolated fixture.
@@ -39,7 +41,13 @@ func (l *Ledger) Changes() <-chan struct{} {
 	return l.changes
 }
 
-func (l *Ledger) commit(tx *sql.Tx) error {
+func (l *Ledger) commit(tx *sql.Tx) error { return l.commitTx(tx, true) }
+
+// commitTx commits and broadcasts. A counted commit also advances the change
+// marker in the same critical section as the channel swap. Only ObserveVM
+// passes counted=false, for a repeated observation that changes nothing an
+// observer read projects (D-CO-12). The boundary hooks stay outside the lock.
+func (l *Ledger) commitTx(tx *sql.Tx, counted bool) error {
 	if l.transactionBoundary != nil {
 		l.transactionBoundary("before_commit")
 	}
@@ -51,6 +59,9 @@ func (l *Ledger) commit(tx *sql.Tx) error {
 		close(l.changes)
 	}
 	l.changes = make(chan struct{})
+	if counted {
+		l.generation++
+	}
 	l.changesMu.Unlock()
 	if l.transactionBoundary != nil {
 		l.transactionBoundary("after_commit")
@@ -284,6 +295,11 @@ func NewLedger(db *sql.DB, globalLimit int) (*Ledger, error) {
 	if db == nil || globalLimit <= 0 {
 		return nil, ErrInvalid
 	}
+	// Mint the epoch first, so an entropy failure has no database effect.
+	epoch, err := newChangeEpoch()
+	if err != nil {
+		return nil, err
+	}
 	statements := []string{
 		`CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, identity TEXT NOT NULL)`,
 		`CREATE TABLE IF NOT EXISTS managed_resources (
@@ -478,7 +494,7 @@ func NewLedger(db *sql.DB, globalLimit int) (*Ledger, error) {
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
-	return &Ledger{db: db, globalLimit: globalLimit, legacyFixtureBounds: false}, nil
+	return &Ledger{db: db, globalLimit: globalLimit, epoch: epoch, legacyFixtureBounds: false}, nil
 }
 
 func powerTransitionHasColumnTx(tx *sql.Tx, column string) (bool, error) {

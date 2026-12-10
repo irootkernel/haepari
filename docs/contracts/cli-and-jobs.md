@@ -9,7 +9,7 @@ This contract describes managed Jobs. TASK-033 implements `resource register`, `
 | Command | Contract |
 | --- | --- |
 | `haepari version --json` | Report product version, source identity, and executable identity without starting a daemon. |
-| `haepari capabilities --json` | Report protocol versions and compiled/backend-qualified capabilities separately, including implemented `managed-execution/v1`, `durable-observation/v1`, `advisory-lock/v1`, `managed-recovery/v1`, `artifact-delivery/v1`, `evidence-retention/v1`, `job-evidence-recovery/v1`, `persistent-guest-identity/v1`, `attribution/v1` and `observer-reads/v1`. |
+| `haepari capabilities --json` | Report protocol versions and compiled/backend-qualified capabilities separately, including implemented `managed-execution/v1`, `durable-observation/v1`, `advisory-lock/v1`, `managed-recovery/v1`, `artifact-delivery/v1`, `evidence-retention/v1`, `job-evidence-recovery/v1`, `persistent-guest-identity/v1`, `attribution/v1`, `observer-reads/v1` and `controller-observation/v1`. |
 | `haepari doctor --resource <id> --json` | Implemented read-only selected-resource prerequisites; never boot or repair a VM. |
 | `haepari daemon run [--root <absolute-private-root>] [--config <private-file>] [--global-limit <positive-int>] [--host-macos-guest-limit 1|2]` | Run the exclusive local controller in the foreground. `--root` wins over `HAEPARI_HOME` and must be absolute. `--config` is a private file, resolved from the working directory when relative, and does not select the root. Both limits default to 1 and invalid values refuse before state creation. |
 | `haepari runner start/inspect/watch/cancel --request <absolute-request.json> [--json]` | Transient local supervisor protocol over an existing private, identity-bound request; no admission or capacity mutation. |
@@ -30,6 +30,7 @@ This contract describes managed Jobs. TASK-033 implements `resource register`, `
 | `haepari jobs list [--resource <id>] [--state <state>] [--active] [--attribution] [--cursor <cursor>] --json` | Return bounded stable-order job pages including queue position and retained result summaries. `--active` and `--attribution` follow [observer reads](#observer-reads-task-048). |
 | `haepari inspect <job-id> [--attribution] --json` | Observe current state/result without changing it. `--json` and `--attribution` follow `<job-id>` in either order, each once; an empty or `-`-prefixed `<job-id>` is a usage error. `--attribution` follows [observer reads](#observer-reads-task-048). |
 | `haepari wait <job-id> [--timeout <duration>] --json` | Block until finished or the caller's waiting deadline. |
+| `haepari changes wait [--after none\|<epoch>:<generation>] [--timeout <duration up to 60s>] --json` | Block until the controller-wide change marker differs from `--after` or the timeout passes, then report the current marker. It follows the [change marker](#change-marker-task-049). |
 | `haepari events <job-id> [--after <cursor>] [--limit <n>] [--follow] --json` | Read/reconnect to bounded event pages or a stream. |
 | `haepari logs <job-id> [--after <offset>] [--identity <identity>] [--follow] [--json]` | Read exact byte-offset log pages; report truncation explicitly. |
 | `haepari cancel <job-id> --expected-revision <n> [--request-key <key>] --json` | Request cancellation. An acknowledged request is not a cleanup result. |
@@ -131,13 +132,15 @@ The implementation may perform bounded internal liveness checks. TASK-008 uses b
 
 ### Implemented local observer wire format
 
-The standalone `capabilities --json` response lists compiled feature identifiers in `capabilities`, separately from `protocol_versions`, `compiled_backends` and `qualified_backends`. The current implementation reports ten: `managed-execution/v1`, `durable-observation/v1`, `advisory-lock/v1`, `managed-recovery/v1`, `artifact-delivery/v1`, `evidence-retention/v1`, `job-evidence-recovery/v1`, `persistent-guest-identity/v1`, `attribution/v1` and `observer-reads/v1`; this feature report does not claim live backend qualification.
+The standalone `capabilities --json` response lists compiled feature identifiers in `capabilities`, separately from `protocol_versions`, `compiled_backends` and `qualified_backends`. The current implementation reports eleven: `managed-execution/v1`, `durable-observation/v1`, `advisory-lock/v1`, `managed-recovery/v1`, `artifact-delivery/v1`, `evidence-retention/v1`, `job-evidence-recovery/v1`, `persistent-guest-identity/v1`, `attribution/v1`, `observer-reads/v1` and `controller-observation/v1`; this feature report does not claim live backend qualification.
 
 Closed operation envelopes are bounded to 4 MiB, allowing result inventories and bounded observation pages above the 1 MiB input-document limit. Response payloads may contain literal angle brackets; illustrative input placeholders are not a response-validation rule. Known unavailable-result errors retain `RESULT_UNAVAILABLE` and exit 2.
 
 The shipped client sends integer `X-Haepari-Protocol-Min`, `X-Haepari-Protocol-Max` and `X-Haepari-Protocol: managed-execution/v1` on every request, including hello. The controller requires the selected-protocol header on non-hello operations. The controller currently selects version 1, returns `protocol_version`, `protocol`, `capabilities` and `installation_id` from `GET /v1/hello`, and rejects malformed/missing or disjoint ranges with `PROTOCOL_UNSUPPORTED` before effects. Schema 6 persists the original installation identity across restarts and later relocation; an existing schema-5 root keeps its earlier derived ID at first binding. An unexplained missing identity row/table in schema 6 refuses opening.
 
 `GET /v1/jobs` accepts `resource`, `state`, `cursor` and `limit` (1–100; default 50), and the [observer-read](#observer-reads-task-048) keys `active` and `attribution`. Its closed page has `jobs`, `more` and optional `next_cursor`. Each entry includes `receipt`, a queued `queue_position`, and a retained terminal `result` when available. The opaque cursor binds the installation, exact filters, permanent admission sequence and initial upper bound. Queue position counts all earlier queued Jobs for that resource, independently of list filters. `GET /v1/resources` accepts `cursor`/`limit` with the same bounds and returns `resources`, `more` and optional `next_cursor` in resource ID order. Tombstones expose known admission/unavailable status without inventing a result.
+
+`GET /v1/changes/wait` takes `after` and an optional `timeout` and returns the controller-wide [change marker](#change-marker-task-049) with envelope operation `changes.wait`; the [observer contract](observer.md#change-marker) owns its grammar and semantics.
 
 The Job state filter accepts `queued`, `preparing`, `ready`, `running`, `awaiting_manual`, `cancelling`, `collecting`, `cleaning`, `settling`, `reconciling` and `finished`. Plain log pages report `LOG_MORE` on stderr with the next offset and identity when bytes remain; stdout contains only the exact bytes. Plain paged and followed log failures report the stable error code and bounded explanation on stderr, preserving the operation exit code.
 
@@ -278,17 +281,24 @@ TASK-048 implements `observer-reads/v1` under the [observer contract](observer.m
 - `jobs list --active` and `--attribution`, and `inspect <job-id> --attribution`, require `observer-reads/v1`. Without it they fail after hello with the stderr issue `UNSUPPORTED: The selected controller did not advertise observer-reads/v1.`, exit 2 and no operation request. `--active` with a non-empty `--state` is a usage error before connecting.
 - Without the new keys and flags, requests, responses and exits are byte-identical to v0.1.1. A page after `more: true` may be empty when the remaining current entries ended between requests. Machine-readable help is unchanged until TASK-051 appends the rows selected below.
 
-## Selected for v0.1.2 (EPIC-011; implemented by TASK-049–050)
+## Change marker (TASK-049)
 
-This section is selected, not implemented. The [observer contract](observer.md) holds the complete rules, and each implementing Task moves its part into current-behavior text when it delivers. TASK-047's `attribution/v1` and TASK-048's `observer-reads/v1` are current behavior, described above. Every new flag, command, field and route here is optional and capability-gated; without them, commands, responses and exits behave as above. The exception is TASK-050's darwin peer check, which refuses callers with a different UID.
+TASK-049 implements `controller-observation/v1` under the [observer contract](observer.md#change-marker), which owns the grammar, semantics, write paths and consumer rules.
+
+- `GET /v1/changes/wait` takes `after`, which is `none` or `<epoch>:<generation>`, and an optional `timeout` from 0 to 60 seconds, default 25 seconds. It returns envelope operation `changes.wait` with `data` `{"epoch":…,"generation":…}`. A timeout returns 200 with the unchanged marker, never `WAIT_TIMEOUT`. Any other key, a repeated key or an invalid value returns `INVALID_REQUEST`. The route opens no database transaction and reads no parent-context or grant header, so nested callers may use it.
+- `haepari changes wait [--after none|<epoch>:<generation>] [--timeout <duration up to 60s>] --json` requires `controller-observation/v1`. Without it, the command fails after hello with the stderr issue `UNSUPPORTED: The selected controller did not advertise controller-observation/v1.`, exit 2 and no operation request. A usage error exits 2 before connecting.
+- `changes wait` exits 0 for any marker, including an unchanged one; 2 for a usage error, `INVALID_REQUEST` or `UNSUPPORTED`; and 6 for storage or transport failure, for a reply whose marker data is invalid (with empty stdout) and for SIGINT or SIGTERM cancellation. The client bounds the request at its timeout plus 5 seconds.
+- Existing commands, routes, responses and exits are unchanged. Machine-readable help is unchanged until TASK-051 appends the row selected below.
+
+## Selected for v0.1.2 (EPIC-011; implemented by TASK-050)
+
+This section is selected, not implemented. The [observer contract](observer.md) holds the complete rules, and each implementing Task moves its part into current-behavior text when it delivers. TASK-047's `attribution/v1`, TASK-048's `observer-reads/v1` and TASK-049's `controller-observation/v1` are current behavior, described above. Every new flag, command, field and route here is optional and capability-gated; without them, commands, responses and exits behave as above. The exception is TASK-050's darwin peer check, which refuses callers with a different UID.
 
 | Capability | Task | Planned surface |
 | --- | --- | --- |
-| `controller-observation/v1` | TASK-049 | `haepari changes wait [--after none\|<epoch>:<generation>] [--timeout <duration up to 60s>] --json` and `GET /v1/changes/wait`, envelope operation `changes.wait` |
 | `observer-profile/v1` | TASK-050 | `GET /aquarium/v1/describe`, `GET /aquarium/v1/operations`, the darwin peer check and the client-header audit |
 
 - The CLI checks the capability before using a new flag or command. A missing capability returns a stderr `UNSUPPORTED` issue, exit 2 and no operation request, as the advisory-lock commands and `--context-ref` already do.
-- `changes wait` exits 0 for any marker, 2 for a usage error, `INVALID_REQUEST` or `UNSUPPORTED`, and 6 for storage or transport failure and for SIGINT or SIGTERM cancellation.
 
 Machine-readable help gains these rows, appended once by TASK-051 after the existing row of the same command; existing rows stay byte-identical and `haepari.help/v1` `Schemas` is unchanged:
 

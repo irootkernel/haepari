@@ -404,3 +404,26 @@ On 2026-12-11, TASK-048 checked its candidate over `f19dc2a` with `tools/toolcha
   - **Mulgae borrower.** A test added only to a scratch archive of Mulgae `027e31a` was built offline. With Mulgae's unchanged closed decoders it decoded the captured legacy `locks list` page and the acquire and cancel replies, and they passed validation. Against the live controller, a plain client and a borrowed-grant client both listed the same three requests as the captured page. The attributed page fails that decoder on `context_refs`. The first run used the lock ID `review`, which Mulgae's validator rejects; the rerun used Mulgae's `mulgae-review`.
 - **Consumers.** Read only at Gul `062c52b`, Mulgae `027e31a` and Dolgorae `36684ad`, no consumer reads `observer-reads/v1` yet. Mulgae reads only `locks list`, without the new keys, and its adapter tree is unchanged at `44bf54a`; Dolgorae makes no Haepari reads. The corrections Gul needs are recorded in `docs/TODO-COCKPIT-OBSERVER-CONTRACT.md` for TASK-052.
 - **Not run.** Live VM, installed-service and release-package checks (TASK-051).
+
+## Change marker
+
+On 2026-12-11, TASK-049 checked its candidate over `ef5b46f` with `tools/toolchain`, isolated temporary roots, and `AQUARIUM_CONTEXT` unset.
+
+- **Focused.** These exited 0 with 167 unit (managed 31, client 63, cmd/haepari 73), 52 managed, 65 controller and 4 cmd/haepari integration specs:
+
+  ```sh
+  tools/toolchain go run github.com/onsi/ginkgo/v2/ginkgo --race --fail-on-empty --label-filter=unit ./internal/managed ./internal/client ./cmd/haepari
+  tools/toolchain go run github.com/onsi/ginkgo/v2/ginkgo --race --fail-on-empty --tags=integration --label-filter=integration --focus='Task049|Task008DurablePages|AdvisoryLocks|Task007Scheduling' ./internal/managed
+  tools/toolchain go run github.com/onsi/ginkgo/v2/ginkgo --race --fail-on-empty --tags=integration --label-filter=integration --focus='Task049|Task008ClientProtocol|Task008Observers|Task008ObserverWriteDeadline|Task035LockUnix|Task015VMJobs' ./internal/controller
+  tools/toolchain go run github.com/onsi/ginkgo/v2/ginkgo --race --fail-on-empty --tags=integration --label-filter=integration --focus='Task049|DaemonSIGHUPShutdown' ./cmd/haepari
+  ```
+
+- **Repeats.** With `--repeat=19`, `Task049ChangeMarkerRace` in `internal/managed` and `Task049ChangesWaitRace|Task049ChangesWaitVM` in `internal/controller` passed all 20 runs.
+- **Repeated VM observations (D-CO-12).** The predicate in `ObserveVM` was forced to count every observation and then none, and restored byte-identical after each run. `Task049ChangeMarkerVM` failed both ways. In the controller, counting every observation failed the projection spec and `Task049ChangesWaitVM`; counting none failed the projection spec, and, once its power-change control required both the observation and the queue blocker to advance the marker, `Task049ChangesWaitVM` as well.
+- **Full.** `make test` exited 0. The unit suites ran cmd/haepari 73, client 63, managed 31, platform 4, runner 29 of 31, snapshot 11, state 10, UTM 47, config 9 and relocation 52 specs, plus 86 qualification and 59 toolchain pytest cases. The integration suites ran cmd/haepari 31 of 104, controller 443 of 458, managed 379 of 413, runner 80 of 111, SQLite 5 and UTM 5 of 52 specs. `make test-e2e` ran 82 pytest cases.
+- **Documents.** `make docs-update`, `make docs-check` and `git diff --check` exited 0. Before `docs/package-validation.md` was corrected, `make docs-check` reported its stated 972 links against 980 computed.
+- **Real binaries.** v0.1.1, built from `git archive cc50d76`, and the candidate were built with `build/build.sh` into scratch. Both ran only `daemon run --backend local` on owner-private `/tmp/hp049-*` roots; all 14 checks passed:
+  - **New daemon, new CLI.** `changes wait --json` returned at once. With the current marker and `--timeout 2s` it returned the same pair after 2.0 s. A 60-second wait returned 0.03 s after a lock resource registration, and another after `lock acquire`, each with the generation one higher. With that lock granted (liveness 120 s) and nothing else happening, a 60-second wait returned the unchanged pair after 60.0 s. SIGINT ended a wait with exit 6 and empty stdout. After a restart, a wait with the old marker returned at once with a new epoch, and a wait across a daemon stop exited 6 with empty stdout.
+  - **v0.1.1 CLI, new daemon.** `changes wait` is an unsupported command, exit 2. For a finished local Job, `wait --json` and `events --follow --json` exit 0 with the same result fields, verdict and follow records as against a v0.1.1 daemon.
+  - **New CLI, v0.1.1 daemon.** `changes wait --json` prints only `UNSUPPORTED: The selected controller did not advertise controller-observation/v1.`, exit 2, with empty stdout. Raw `curl --unix-socket` to `/v1/changes/wait?after=none` returns the plain-text 404. The same request to the new daemon returns 200 with operation `changes.wait` and only `epoch` and `generation`, and a repeated key returns 400 `INVALID_REQUEST`.
+- **Not run.** Live VM, installed-service and release-package checks (TASK-051).

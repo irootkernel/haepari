@@ -39,8 +39,8 @@
   "files": [
     {
       "path": "README.md",
-      "bytes": 22409,
-      "sha256": "59e1ada09ebc86ad4998ee37f9b04b400b1680bb8e3246aaafbb50b0ad664ac3"
+      "bytes": 22510,
+      "sha256": "008f9f4163dfebb74d1d82c8ddbda4c78d066708b55259575df4e272ce0cbdcb"
     },
     {
       "path": "REVISION-NOTES.md",
@@ -184,8 +184,8 @@
     },
     {
       "path": "architecture-decision-records/0024-observer-contract.md",
-      "bytes": 6096,
-      "sha256": "edb580a90ca1d0392debd7349825b3de4d1388f1667f52ffa19bfb13046feb32"
+      "bytes": 6980,
+      "sha256": "1a8914fc5ba4e58a1213d01999daaf28c10636af586b9cec18d898bee20b8eee"
     },
     {
       "path": "architecture-decision-records/README.md",
@@ -194,13 +194,13 @@
     },
     {
       "path": "architecture.md",
-      "bytes": 44496,
-      "sha256": "04fca831ea19a7eeac2cde7d79ec0717c1c9944acf562093a5ebb6d36a352649"
+      "bytes": 44655,
+      "sha256": "d609ea99b94c8e7acb247c47d6b59b2e417f4ae26172d4cbc2fab3c2beab5902"
     },
     {
       "path": "checks.json",
       "bytes": 2147,
-      "sha256": "4b72d66a26f3d08b2ad29b35f25155fa6088b379b18276f260c27e2960027e13"
+      "sha256": "0a7dc047a8d354ba72f0e8a4042265a8f0d5a604e6159a93b980b55eb483a69c"
     },
     {
       "path": "contracts/artifact-and-profile.md",
@@ -209,8 +209,8 @@
     },
     {
       "path": "contracts/cli-and-jobs.md",
-      "bytes": 68623,
-      "sha256": "9172ea1f4877e4e233bc47b24c19469d4b68c6e26cd20e963df17a5c2b0c0ca2"
+      "bytes": 70426,
+      "sha256": "5a9c7de1db8395ddd41a42eac51a8f9b0a61bd1e5a4d3dfb646f249a0e68ccf6"
     },
     {
       "path": "contracts/configuration.md",
@@ -239,8 +239,8 @@
     },
     {
       "path": "contracts/observer.md",
-      "bytes": 47153,
-      "sha256": "78104d267c58056c27543668cb6c616d59c0778f64f18164b16bdec8e4f888b3"
+      "bytes": 48910,
+      "sha256": "4403b2b848c701afa8a9635722101332af0ee5ca596a5ad0528cdf0847b6611f"
     },
     {
       "path": "contracts/resource-and-runner.md",
@@ -249,8 +249,8 @@
     },
     {
       "path": "deferred-feedback.md",
-      "bytes": 19882,
-      "sha256": "e9521d6a662e3a15f46e3fdcd4463ab60c342ee47da35d60668fb3c14fc7c719"
+      "bytes": 21316,
+      "sha256": "531d6f2c16d6ffecd7348071074dbeccb2ce001364d20e4b0ee134593efb398d"
     },
     {
       "path": "examples/Makefile.example",
@@ -365,7 +365,7 @@
     {
       "path": "package-validation.md",
       "bytes": 10207,
-      "sha256": "74c7b633d159574cd639427f40404dee55be7bd96c2c4a583ff1724ce2dfbddd"
+      "sha256": "b3c0304f2e5d81469b92785d5d32158035902e5bc467b7ad8dee4ac8fd4d22d6"
     },
     {
       "path": "records/TASK-004-macos-supervision.md",
@@ -464,8 +464,8 @@
     },
     {
       "path": "roadmap.md",
-      "bytes": 22192,
-      "sha256": "cb52de25efd3a9c5796368191a1481f4fc9fd88955ce71187b36e8a07fa6c183"
+      "bytes": 22194,
+      "sha256": "5fc73ca8df1e487c68ea578774dba88fbffe4c2f903cb7bbb4379b71429dba15"
     },
     {
       "path": "roadmap/EPIC-001.md",
@@ -520,7 +520,7 @@
     {
       "path": "roadmap/EPIC-011.md",
       "bytes": 9502,
-      "sha256": "2a887411fbefca977b0b5a481533dc899361d0d90aa0bef08afdca8e019baf75"
+      "sha256": "020344bdc054e04acac527cfd0dc14ff439d83a71b840fb8fbc0e593a328cb11"
     },
     {
       "path": "rollout-requests/01-podway.md",

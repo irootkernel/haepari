@@ -195,6 +195,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return purgeJob(args[1:], stdout, stderr)
 	case "doctor":
 		return doctorCommand(args[1:], stdout, stderr)
+	case "changes":
+		return changesCommand(args[1:], stdout, stderr)
 	default:
 		fmt.Fprintf(stderr, "unsupported command %q\n", args[0])
 		return 2

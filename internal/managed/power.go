@@ -31,6 +31,12 @@ type VMObservation struct {
 	EvidenceDigest              string `json:"evidence_digest"`
 }
 
+// ObserveVM records one VM power observation. Every observation broadcasts,
+// so internal subscribers wake as before. A repeated observation, whose prior
+// row has the same power, configuration revision and VM UUID, changes only
+// observation_revision and evidence_digest, which no read-subset projection
+// reads, so it does not advance the change marker (D-CO-12). The first
+// observation and any change of power, configuration or UUID advance it.
 func (l *Ledger) ObserveVM(q VMObservation) (int64, error) {
 	if !oneOf(q.Power, "started", "stopped", "uncertain") || !validDigest(q.EvidenceDigest) || q.ExpectedObservationRevision < 0 {
 		return 0, ErrInvalid
@@ -53,9 +59,11 @@ func (l *Ledger) ObserveVM(q VMObservation) (int64, error) {
 	} else if pending {
 		return 0, ErrBusy
 	}
-	var previous int64
-	err = tx.QueryRow(`SELECT observation_revision FROM managed_vm_observations WHERE resource_id=?`, q.ResourceID).Scan(&previous)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+	var previous, priorConfig int64
+	var priorUUID, priorPower string
+	err = tx.QueryRow(`SELECT observation_revision,config_revision,vm_uuid,power FROM managed_vm_observations WHERE resource_id=?`, q.ResourceID).Scan(&previous, &priorConfig, &priorUUID, &priorPower)
+	first := errors.Is(err, sql.ErrNoRows)
+	if err != nil && !first {
 		return 0, err
 	}
 	if previous != q.ExpectedObservationRevision {
@@ -65,7 +73,8 @@ func (l *Ledger) ObserveVM(q VMObservation) (int64, error) {
 	if _, err := tx.Exec(`INSERT INTO managed_vm_observations VALUES(?,?,?,?,?,?) ON CONFLICT(resource_id) DO UPDATE SET config_revision=excluded.config_revision,vm_uuid=excluded.vm_uuid,power=excluded.power,observation_revision=excluded.observation_revision,evidence_digest=excluded.evidence_digest`, q.ResourceID, rev, uuid, q.Power, next, q.EvidenceDigest); err != nil {
 		return 0, err
 	}
-	return next, l.commit(tx)
+	counted := first || priorPower != q.Power || priorConfig != rev || priorUUID != uuid
+	return next, l.commitTx(tx, counted)
 }
 
 type vmSchedulingRow struct {
