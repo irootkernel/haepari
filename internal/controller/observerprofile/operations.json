@@ -1,0 +1,312 @@
+{
+  "schema": "aquarium.operation-manifest/v1",
+  "tool": "haepari",
+  "api": "/v1",
+  "operations": [
+    {
+      "id": "resources.list",
+      "method": "GET",
+      "path": "/v1/resources",
+      "class": "read",
+      "remote": true,
+      "body": "none",
+      "response": "json"
+    },
+    {
+      "id": "resource.inspect",
+      "method": "GET",
+      "path": "/v1/resources/{id}",
+      "class": "read",
+      "remote": true,
+      "body": "none",
+      "response": "json"
+    },
+    {
+      "id": "jobs.list",
+      "method": "GET",
+      "path": "/v1/jobs",
+      "class": "read",
+      "remote": true,
+      "body": "none",
+      "response": "json"
+    },
+    {
+      "id": "inspect",
+      "method": "GET",
+      "path": "/v1/jobs/{id}",
+      "class": "read",
+      "remote": true,
+      "body": "none",
+      "response": "json"
+    },
+    {
+      "id": "events",
+      "method": "GET",
+      "path": "/v1/jobs/{id}/events",
+      "class": "read",
+      "remote": true,
+      "body": "none",
+      "response": "json"
+    },
+    {
+      "id": "locks.list",
+      "method": "GET",
+      "path": "/v1/locks",
+      "class": "read",
+      "remote": true,
+      "body": "none",
+      "response": "json"
+    },
+    {
+      "id": "changes.wait",
+      "method": "GET",
+      "path": "/v1/changes/wait",
+      "class": "read",
+      "remote": true,
+      "blocking": true,
+      "body": "none",
+      "response": "json"
+    },
+    {
+      "id": "hello",
+      "method": "GET",
+      "path": "/v1/hello",
+      "class": "local_only",
+      "remote": false,
+      "body": "none",
+      "response": "json"
+    },
+    {
+      "id": "resource.register",
+      "method": "POST",
+      "path": "/v1/resources",
+      "class": "local_only",
+      "remote": false,
+      "body": "json",
+      "response": "json"
+    },
+    {
+      "id": "resource.update",
+      "method": "POST",
+      "path": "/v1/resources/{id}/update",
+      "class": "local_only",
+      "remote": false,
+      "body": "json",
+      "response": "json"
+    },
+    {
+      "id": "resource.remove",
+      "method": "POST",
+      "path": "/v1/resources/{id}/remove",
+      "class": "local_only",
+      "remote": false,
+      "body": "json",
+      "response": "json"
+    },
+    {
+      "id": "resource.recover",
+      "method": "POST",
+      "path": "/v1/resources/{id}/recover",
+      "class": "local_only",
+      "remote": false,
+      "body": "json",
+      "response": "json"
+    },
+    {
+      "id": "resource.pause",
+      "method": "POST",
+      "path": "/v1/resources/{id}/pause",
+      "class": "local_only",
+      "remote": false,
+      "body": "json",
+      "response": "json"
+    },
+    {
+      "id": "resource.resume",
+      "method": "POST",
+      "path": "/v1/resources/{id}/resume",
+      "class": "local_only",
+      "remote": false,
+      "body": "json",
+      "response": "json"
+    },
+    {
+      "id": "doctor",
+      "method": "GET",
+      "path": "/v1/resources/{id}/doctor",
+      "class": "local_only",
+      "remote": false,
+      "effects": [
+        "active-probe"
+      ],
+      "body": "none",
+      "response": "json"
+    },
+    {
+      "id": "operator.projection",
+      "method": "GET",
+      "path": "/v1/operator/projection",
+      "class": "local_only",
+      "remote": false,
+      "body": "none",
+      "response": "json"
+    },
+    {
+      "id": "logs",
+      "method": "GET",
+      "path": "/v1/jobs/{id}/logs",
+      "class": "local_only",
+      "remote": false,
+      "body": "none",
+      "response": "json"
+    },
+    {
+      "id": "artifacts",
+      "method": "GET",
+      "path": "/v1/jobs/{id}/artifacts",
+      "class": "local_only",
+      "remote": false,
+      "body": "none",
+      "response": "json"
+    },
+    {
+      "id": "submit",
+      "method": "POST",
+      "path": "/v1/jobs",
+      "class": "local_only",
+      "remote": false,
+      "body": "json",
+      "response": "json"
+    },
+    {
+      "id": "cancel",
+      "method": "POST",
+      "path": "/v1/jobs/{id}/cancel",
+      "class": "local_only",
+      "remote": false,
+      "body": "json",
+      "response": "json"
+    },
+    {
+      "id": "manual.complete",
+      "method": "POST",
+      "path": "/v1/jobs/{id}/manual/complete",
+      "class": "local_only",
+      "remote": false,
+      "body": "json",
+      "response": "json"
+    },
+    {
+      "id": "purge",
+      "method": "POST",
+      "path": "/v1/jobs/{id}/purge",
+      "class": "local_only",
+      "remote": false,
+      "body": "json",
+      "response": "json"
+    },
+    {
+      "id": "job.recover",
+      "method": "POST",
+      "path": "/v1/jobs/{id}/recover",
+      "class": "local_only",
+      "remote": false,
+      "body": "json",
+      "response": "json"
+    },
+    {
+      "id": "wait",
+      "method": "GET",
+      "path": "/v1/jobs/{id}/wait",
+      "class": "local_only",
+      "remote": false,
+      "blocking": true,
+      "body": "none",
+      "response": "json"
+    },
+    {
+      "id": "lock.acquire",
+      "method": "POST",
+      "path": "/v1/locks/acquire",
+      "class": "local_only",
+      "remote": false,
+      "body": "json",
+      "response": "json"
+    },
+    {
+      "id": "lock.wait",
+      "method": "GET",
+      "path": "/v1/locks/requests/{id}/wait",
+      "class": "local_only",
+      "remote": false,
+      "blocking": true,
+      "body": "none",
+      "response": "json"
+    },
+    {
+      "id": "lock.cancel",
+      "method": "POST",
+      "path": "/v1/locks/requests/{id}/cancel",
+      "class": "local_only",
+      "remote": false,
+      "body": "json",
+      "response": "json"
+    },
+    {
+      "id": "lock.renew",
+      "method": "POST",
+      "path": "/v1/locks/grants/{id}/renew",
+      "class": "local_only",
+      "remote": false,
+      "body": "json",
+      "response": "json"
+    },
+    {
+      "id": "lock.release",
+      "method": "POST",
+      "path": "/v1/locks/grants/{id}/release",
+      "class": "local_only",
+      "remote": false,
+      "body": "json",
+      "response": "json"
+    }
+  ],
+  "errors": [
+    {
+      "code": "INVALID_REQUEST",
+      "http_status": 400,
+      "action_class": "fix_request",
+      "retryable": false
+    },
+    {
+      "code": "PROTOCOL_UNSUPPORTED",
+      "http_status": 400,
+      "action_class": "incompatible",
+      "retryable": false
+    },
+    {
+      "code": "NOT_FOUND",
+      "http_status": 404,
+      "action_class": "target_missing",
+      "retryable": false
+    },
+    {
+      "code": "RESULT_UNAVAILABLE",
+      "http_status": 400,
+      "action_class": "empty",
+      "retryable": false
+    },
+    {
+      "code": "RECOVERY_BLOCKED",
+      "http_status": 409,
+      "action_class": "operator_repair",
+      "retryable": false
+    },
+    {
+      "code": "STORAGE_UNAVAILABLE",
+      "http_status": 503,
+      "action_class": "unavailable",
+      "retryable": false
+    }
+  ]
+}

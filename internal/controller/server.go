@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/irootkernel/haepari/internal/managed"
+	"github.com/irootkernel/haepari/internal/platform"
 	"github.com/irootkernel/haepari/internal/snapshot"
 	"github.com/irootkernel/haepari/internal/state"
 	"github.com/irootkernel/haepari/internal/utm"
@@ -53,8 +54,10 @@ type runtimeServer struct {
 	utmCommand        utm.CommandRunner // nil in production; the argv boundary is injectable for fake UTM
 	// Test barrier after a replay miss, before observing readiness. Nil in production.
 	beforeAvailabilityObservation func()
-	beforeWaitRead                func() // nil in production; subscribe/read race barrier
-	beforeChangesWait             func() // nil in production; marker read/wait race barrier
+	beforeWaitRead                func()       // nil in production; subscribe/read race barrier
+	beforeChangesWait             func()       // nil in production; marker read/wait race barrier
+	peerCheck                     string       // Describe peer_check; tests override it for the unsupported-platform seam
+	audit                         *clientAudit // nil serves without the client-header audit
 }
 
 func newRuntime(root state.Root, ledger *managed.Ledger, store *snapshot.Store) (*runtimeServer, error) {
@@ -63,7 +66,7 @@ func newRuntime(root state.Root, ledger *managed.Ledger, store *snapshot.Store) 
 	if err != nil {
 		return nil, err
 	}
-	s := &runtimeServer{root: root, ledger: ledger, store: store, installation: id, wake: make(chan struct{}, 1), detached: make(chan struct{})}
+	s := &runtimeServer{root: root, ledger: ledger, store: store, installation: id, wake: make(chan struct{}, 1), detached: make(chan struct{}), peerCheck: platform.PeerCheck(), audit: newClientAudit(root.Path)}
 	if _, err := rand.Read(s.recoveryKey[:]); err != nil {
 		return nil, err
 	}
@@ -172,35 +175,61 @@ func reject(w http.ResponseWriter, op string, err error) {
 	}
 	send(w, status, op, nil, &responseError{Code: code, Message: message, Retry: retry})
 }
+
+// route is one served pattern. id is the manifest id, or describe and
+// operations for the profile routes. A wildcard-action route has an id prefix
+// ending in "." and its accepted actions; its id is the prefix plus the action.
+type route struct {
+	pattern string
+	id      string
+	actions []string
+	handler http.HandlerFunc
+}
+
+// routeTable lists every served route: the 24 /v1 routes and the two
+// observer-profile routes. The manifest parity test expands it.
+func (s *runtimeServer) routeTable() []route {
+	return []route{
+		{pattern: "GET /v1/hello", id: "hello", handler: s.hello},
+		{pattern: "POST /v1/jobs/{id}/manual/complete", id: "manual.complete", handler: s.manualComplete},
+		{pattern: "POST /v1/resources", id: "resource.register", handler: s.register},
+		{pattern: "GET /v1/resources", id: "resources.list", handler: s.resourcesList},
+		{pattern: "GET /v1/jobs", id: "jobs.list", handler: s.jobsList},
+		{pattern: "GET /v1/jobs/{id}/events", id: "events", handler: s.events},
+		{pattern: "GET /v1/jobs/{id}/logs", id: "logs", handler: s.logs},
+		{pattern: "GET /v1/jobs/{id}/artifacts", id: "artifacts", handler: s.artifacts},
+		{pattern: "POST /v1/jobs/{id}/purge", id: "purge", handler: s.purge},
+		{pattern: "POST /v1/jobs/{id}/cancel", id: "cancel", handler: s.cancel},
+		{pattern: "POST /v1/jobs/{id}/recover", id: "job.recover", handler: s.jobRecovery},
+		{pattern: "POST /v1/resources/{id}/{action}", id: "resource.", actions: []string{"update", "remove", "recover", "pause", "resume"}, handler: s.resourceAvailability},
+		{pattern: "GET /v1/resources/{id}", id: "resource.inspect", handler: s.resourceInspect},
+		{pattern: "GET /v1/resources/{id}/doctor", id: "doctor", handler: s.resourceDoctor},
+		{pattern: "GET /v1/operator/projection", id: "operator.projection", handler: s.operatorProjection},
+		{pattern: "POST /v1/jobs", id: "submit", handler: s.submit},
+		{pattern: "GET /v1/jobs/{id}", id: "inspect", handler: s.inspect},
+		{pattern: "GET /v1/jobs/{id}/wait", id: "wait", handler: s.wait},
+		{pattern: "POST /v1/locks/acquire", id: "lock.acquire", handler: s.lockAcquire},
+		{pattern: "GET /v1/locks", id: "locks.list", handler: s.locksList},
+		{pattern: "GET /v1/locks/requests/{id}/wait", id: "lock.wait", handler: s.lockWait},
+		{pattern: "POST /v1/locks/requests/{id}/cancel", id: "lock.cancel", handler: s.lockCancel},
+		{pattern: "POST /v1/locks/grants/{id}/{action}", id: "lock.", actions: []string{"renew", "release"}, handler: s.lockGrantAction},
+		{pattern: "GET /v1/changes/wait", id: "changes.wait", handler: s.changesWait},
+		{pattern: "GET /aquarium/v1/describe", id: "describe", handler: s.describe},
+		{pattern: "GET /aquarium/v1/operations", id: "operations", handler: s.operations},
+	}
+}
+
+func (s *runtimeServer) hello(w http.ResponseWriter, r *http.Request) {
+	send(w, 200, "hello", map[string]any{"protocol": protocol, "protocol_version": 1, "capabilities": managed.Capabilities(), "installation_id": s.installationID()}, nil)
+}
+
 func (s *runtimeServer) routes() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /v1/hello", func(w http.ResponseWriter, r *http.Request) {
-		send(w, 200, "hello", map[string]any{"protocol": protocol, "protocol_version": 1, "capabilities": managed.Capabilities(), "installation_id": s.installationID()}, nil)
-	})
-	mux.HandleFunc("POST /v1/jobs/{id}/manual/complete", s.manualComplete)
-	mux.HandleFunc("POST /v1/resources", s.register)
-	mux.HandleFunc("GET /v1/resources", s.resourcesList)
-	mux.HandleFunc("GET /v1/jobs", s.jobsList)
-	mux.HandleFunc("GET /v1/jobs/{id}/events", s.events)
-	mux.HandleFunc("GET /v1/jobs/{id}/logs", s.logs)
-	mux.HandleFunc("GET /v1/jobs/{id}/artifacts", s.artifacts)
-	mux.HandleFunc("POST /v1/jobs/{id}/purge", s.purge)
-	mux.HandleFunc("POST /v1/jobs/{id}/cancel", s.cancel)
-	mux.HandleFunc("POST /v1/jobs/{id}/recover", s.jobRecovery)
-	mux.HandleFunc("POST /v1/resources/{id}/{action}", s.resourceAvailability)
-	mux.HandleFunc("GET /v1/resources/{id}", s.resourceInspect)
-	mux.HandleFunc("GET /v1/resources/{id}/doctor", s.resourceDoctor)
-	mux.HandleFunc("GET /v1/operator/projection", s.operatorProjection)
-	mux.HandleFunc("POST /v1/jobs", s.submit)
-	mux.HandleFunc("GET /v1/jobs/{id}", s.inspect)
-	mux.HandleFunc("GET /v1/jobs/{id}/wait", s.wait)
-	mux.HandleFunc("POST /v1/locks/acquire", s.lockAcquire)
-	mux.HandleFunc("GET /v1/locks", s.locksList)
-	mux.HandleFunc("GET /v1/locks/requests/{id}/wait", s.lockWait)
-	mux.HandleFunc("POST /v1/locks/requests/{id}/cancel", s.lockCancel)
-	mux.HandleFunc("POST /v1/locks/grants/{id}/{action}", s.lockGrantAction)
-	mux.HandleFunc("GET /v1/changes/wait", s.changesWait)
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	table := s.routeTable()
+	for _, rt := range table {
+		mux.HandleFunc(rt.pattern, rt.handler)
+	}
+	gate := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		minimum, minErr := strconv.Atoi(r.Header.Get("X-Haepari-Protocol-Min"))
 		maximum, maxErr := strconv.Atoi(r.Header.Get("X-Haepari-Protocol-Max"))
 		if len(r.Header.Values("X-Haepari-Protocol-Min")) != 1 || len(r.Header.Values("X-Haepari-Protocol-Max")) != 1 || minErr != nil || maxErr != nil || minimum < 1 || maximum < minimum || minimum > 1 || maximum < 1 || (r.URL.Path != "/v1/hello" && (len(r.Header.Values("X-Haepari-Protocol")) != 1 || r.Header.Get("X-Haepari-Protocol") != protocol)) {
@@ -209,6 +238,7 @@ func (s *runtimeServer) routes() http.Handler {
 		}
 		mux.ServeHTTP(w, r)
 	})
+	return s.audit.wrap(mux, table, gate)
 }
 
 // maxSubmitBody adds room on POST /v1/jobs for up to 16 context references

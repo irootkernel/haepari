@@ -32,7 +32,7 @@ Consequences:
 - Gul must apply the recorded differences, listed in the Detailed SOT as E27-T1 items. Consumers gate opt-ins on advertised capabilities and never infer support from a rejection.
 - Schema 14 is a one-way upgrade, and an older system controller appears `unavailable` to Gul until a separately authorized upgrade.
 - The marker may advance spuriously, and corruption that surfaces as `INVALID_REQUEST` is misclassified; both are published limitations.
-- Root callers through `sudo` lose socket access on macOS; TASK-050 adds the release note.
+- Root callers through `sudo` lose socket access on macOS; the v0.1.2 release notes state it.
 - The event allowlist must change with every new event kind, and coverage tests enforce this.
 
 ## Amendment (2026-12-11, D-CO-12)

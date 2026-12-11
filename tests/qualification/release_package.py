@@ -20,6 +20,10 @@ Real-host observation is limited to read-only non-secret sentinels (existing
 dev plist digest/mode, the io.rootkernel.haepari* plist name set, selected
 top-level metadata). No stable/default service, VM, credential, provider or
 host toolchain is touched; no whole-host write tracing is claimed.
+
+``--archive-only`` stops after step 1, the archive inventory and the
+observer-file checks: it runs no packaged binary, calls no launchctl and
+installs nothing.
 """
 
 import argparse
@@ -47,6 +51,8 @@ REAL_PLIST_GLOB = "io.rootkernel.haepari*.plist"
 ALLOWED_NEW_DIRS = {"Library", "Library/LaunchAgents"}
 COMMAND_ROOT: Path | None = None
 COMMAND_SEQUENCE = 0
+SOURCE_ROOT = Path(__file__).resolve().parents[2]
+OBSERVER_FILES = ("haepari-observer.schema.json", "operations.json")
 
 
 def _command(argv, **kwargs):
@@ -190,12 +196,69 @@ def _inventory_mismatches(root: Path) -> list[str]:
     return mismatches
 
 
+def _observer_pins(source_root: Path) -> dict[str, str]:
+    """Return the digests in observer.md's "Pinned document" table by file name."""
+    pins: dict[str, str] = {}
+    in_table = False
+    for line in (source_root / "docs" / "contracts" / "observer.md").read_text().splitlines():
+        if line.startswith("| Pinned document |"):
+            in_table = True
+            continue
+        if in_table:
+            if not line.startswith("|"):
+                break
+            cells = re.findall(r"`([^`]*)`", line)
+            if len(cells) == 2:
+                pins[cells[0]] = cells[1]
+    return pins
+
+
+def _observer_mismatches(package: Path, source_root: Path) -> list[str]:
+    """Check the packaged observer contract and manifest.
+
+    Each must be a regular file (never followed as a symlink) with the packaged
+    README.md mode, be listed in SHA256SUMS, equal the embedded source bytes and
+    match the digest pinned in docs/contracts/observer.md.
+    """
+    readme_mode = stat.S_IMODE((package / "README.md").lstat().st_mode)
+    recorded = set()
+    for line in (package / "SHA256SUMS").read_text().splitlines():
+        _, _, name = line.partition(" ")
+        recorded.add(name.strip().lstrip("*"))
+    pins = _observer_pins(source_root)
+    mismatches = []
+    for name in OBSERVER_FILES:
+        relative = f"observer/{name}"
+        path = package / relative
+        try:
+            info = path.lstat()
+        except FileNotFoundError:
+            mismatches.append(f"missing: {relative}")
+            continue
+        if not stat.S_ISREG(info.st_mode):
+            mismatches.append(f"not a regular file: {relative}")
+            continue
+        if stat.S_IMODE(info.st_mode) != readme_mode:
+            mismatches.append(f"mode: {relative} ({stat.S_IMODE(info.st_mode):o}, README.md {readme_mode:o})")
+        if relative not in recorded:
+            mismatches.append(f"unlisted: {relative}")
+        raw = path.read_bytes()
+        if raw != (source_root / "internal" / "controller" / "observerprofile" / name).read_bytes():
+            mismatches.append(f"differs from source: {relative}")
+        if "sha256:" + _digest_bytes(raw) != pins.get(name):
+            mismatches.append(f"pin: {relative}")
+    return mismatches
+
+
 def main() -> None:
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--archive", type=Path, required=True)
     parser.add_argument("--scenario", default="release-package", help="unique owned observation name")
     parser.add_argument("--version", default="0.1.1")
+    parser.add_argument("--archive-only", action="store_true",
+                        help="stop after the archive inventory and observer-file checks; "
+                             "run no binary, call no launchctl and install nothing")
     parser.add_argument("--evidence-root", type=Path,
                         help="new private directory retaining raw command records and final evidence")
     args = parser.parse_args()
@@ -245,6 +308,7 @@ def main() -> None:
 
         _verify_with_packaged_helper(package)
         assert not _inventory_mismatches(package), _inventory_mismatches(package)
+        assert not _observer_mismatches(package, SOURCE_ROOT), _observer_mismatches(package, SOURCE_ROOT)
         # Scratch-copy negatives: missing, added and tampered are each detected
         # by BOTH the packaged helper and the independent inline inventory.
         for mutation, victim in (("missing", "README.md"), ("added", "extra/SHA256SUMS"), ("tampered", "LICENSE")):
@@ -296,6 +360,17 @@ def main() -> None:
 
         evidence["package_inventory"] = ("packaged helper + independent inventory (pristine pass; missing/added/tampered "
                                          "plus dangling-symlink-added and recorded-file symlink-replacement negatives)")
+        evidence["observer_files"] = {name: "sha256:" + _digest_bytes((package / "observer" / name).read_bytes())
+                                      for name in OBSERVER_FILES}
+        if args.archive_only:
+            evidence["archive_only"] = ("stopped after step 1: no packaged binary was run, launchctl was not called "
+                                        "and nothing was installed")
+            evidence["package"] = {"archive": str(args.archive), "archive_sha256": expected_archive}
+            if COMMAND_ROOT is not None:
+                (COMMAND_ROOT / "evidence.json").write_text(json.dumps(evidence, indent=2))
+            print(json.dumps({"ok": True, "evidence": evidence}, indent=2))
+            completed = True
+            return
 
         # ---- 2. Standalone binary outside the checkout ---------------------
         standalone_home = parent / "standalone-home"
@@ -311,7 +386,7 @@ def main() -> None:
                                              "managed-recovery/v1", "artifact-delivery/v1", "evidence-retention/v1",
                                              "job-evidence-recovery/v1", "persistent-guest-identity/v1",
                                              "attribution/v1", "observer-reads/v1",
-                                             "controller-observation/v1"}
+                                             "controller-observation/v1", "observer-profile/v1"}
         machine_help = respond(minimal, "help", "--json")["data"]
         evidence["frozen_outputs"] = {"version": version, "capabilities": caps, "help": machine_help}
         usages = {entry["name"] + " " + entry["usage"] for entry in machine_help["commands"]}

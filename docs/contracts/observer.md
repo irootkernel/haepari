@@ -1,6 +1,6 @@
 # Observer contract
 
-Selected for v0.1.2; implemented by TASK-047–050. TASK-046 selected this contract, and [ADR-0024](../architecture-decision-records/0024-observer-contract.md) records the rationale. TASK-047 has delivered [attribution](#attribution) and `attribution/v1`, TASK-048 has delivered the [read projections and active filters](#read-projections-and-active-filters) and `observer-reads/v1`, and TASK-049 has delivered the [change marker](#change-marker) and `controller-observation/v1`; all three are current behavior. Nothing else here is a current supported interface until its implementing Task delivers it and moves its part into current-behavior text. TASK-051 qualifies the exact candidate and TASK-052 prepares the consumer handoff. The [roadmap](../roadmap.md) alone owns acceptance.
+Implemented in v0.1.2 by TASK-047–050. TASK-046 selected this contract, and [ADR-0024](../architecture-decision-records/0024-observer-contract.md) records the rationale. TASK-047 has delivered [attribution](#attribution) and `attribution/v1`, TASK-048 has delivered the [read projections and active filters](#read-projections-and-active-filters) and `observer-reads/v1`, TASK-049 has delivered the [change marker](#change-marker) and `controller-observation/v1`, and TASK-050 has delivered the [observer profile](#observer-profile), `observer-profile/v1` and the [event allowlist](#sensitivity-classification-and-event-allowlist); all of it is current behavior. TASK-051 qualifies the exact candidate and TASK-052 prepares the consumer handoff. The [roadmap](../roadmap.md) alone owns acceptance.
 
 The shared vocabulary comes from "Aquarium interface set v1", Rev 1.5.1: Gul repository (`irootkernel/gul`), `docs/aquarium-interfaces/README.md`, commit `1e4a710`, read at `062c52b`. In this contract, "§" means a section of that document, and a D-number such as D52 means one of its Appendix A decisions. Haepari's requirements, architecture, contracts and ADRs remain the authority for Haepari behavior. The [Detailed SOT](../TODO-COCKPIT-OBSERVER-CONTRACT.md) keeps the decision record, including the D-01–D-26 dispositions.
 
@@ -170,13 +170,13 @@ Example: a consumer reads the baseline marker `E1:41`, then takes a snapshot. A 
 
 ## Observer profile
 
-Implemented by TASK-050.
+Implemented by TASK-050; this section is current behavior.
 
 ### Read subset and manifest
 
 The controller serves 24 `/v1` routes: the 23 existing routes plus `GET /v1/changes/wait`. It also serves `GET /aquarium/v1/describe` and `GET /aquarium/v1/operations`, which are not manifest entries.
 
-The manifest is `aquarium.operation-manifest/v1`, with `api` `/v1` and absolute paths. It has 29 entries, each with a unique method and path, and each id is the native envelope `operation` name. Each entry has exactly the keys `id`, `method`, `path`, `class` and `remote`, then `blocking` (only when true) and `effects` (`doctor` only), then `body` (`none` on GET, `json` on POST) and `response` (`json`). It never has `actor`, `idempotency`, `shape` or `operation`. No extension key appears in an entry or in the error table; opt-ins, filters and native `retry` live only in the pinned contract and in this document.
+The manifest is `aquarium.operation-manifest/v1`, with `api` `/v1` and absolute paths. The manifest root has exactly `schema` (`aquarium.operation-manifest/v1`), `tool` (`haepari`), `api` (`/v1`), `operations` and `errors`. It has 29 entries, each with a unique method and path, and each id is the native envelope `operation` name. Each entry has exactly the keys `id`, `method`, `path`, `class` and `remote`, then `blocking` (only when true) and `effects` (`doctor` only), then `body` (`none` on GET, `json` on POST) and `response` (`json`). It never has `actor`, `idempotency`, `shape` or `operation`. No extension key appears in an entry or in the error table; opt-ins, filters and native `retry` live only in the pinned contract and in this document.
 
 Remote reads (`class: read`, `remote: true`):
 
@@ -219,15 +219,15 @@ The follow stream, `events` with `follow=1`, is declared only as the Describe `e
 | `lock.renew` | `POST /v1/locks/grants/{id}/renew` | |
 | `lock.release` | `POST /v1/locks/grants/{id}/release` | |
 
-TASK-050 verification:
+Verification:
 
-- **Parity.** A test maps the two wildcard action routes to their accepted actions, builds the expected set from the route table and compares it with the embedded manifest. It asserts unique ids, unique method and path pairs, `local_only` implies `remote: false`, `body` and `response` on every entry, closed keys and exactly seven reads.
-- **Gul reader check.** Gul's `internal/` packages cannot be imported, so TASK-050 copies the reader. It runs `git -C <gul> archive <named commit> go.mod go.sum internal/cockpit/contracts internal/cockpit/anchors internal/domain api/generated/go` into a disposable directory outside both repositories. A probe test in that copy builds the contract index as Gul's Haepari observer loader does, with the candidate contract as the document, so `#/$defs/envelope` and `#/$defs/change_marker` must resolve. It then runs `ReadManifest` and `ReadDescribe` on the candidate bytes with `GOPROXY=off GOTOOLCHAIN=local`. Gul is never modified, and the copy is deleted afterwards. TASK-051 repeats the check on the packaged bytes. Only if that reader no longer builds does TASK-052 record the check as pending consumer verification by Gul.
+- **Parity.** A test maps the two wildcard action routes to their accepted actions, builds the expected set from the route table and compares it with the embedded manifest. It asserts unique ids, unique method and path pairs, `local_only` implies `remote: false`, `body` and `response` on every entry, closed keys and exactly seven reads. A behavioral probe sends every entry a side-effect-free request and asserts that the envelope `operation` equals the id, with row counts unchanged.
+- **Gul reader check.** Gul's `internal/` packages cannot be imported, so the check copies the reader. It runs `git -C <gul> archive <named commit> go.mod go.sum internal/cockpit/contracts internal/cockpit/anchors internal/domain api/generated/go` into a disposable directory outside both repositories. A probe test in that copy builds the contract index as Gul's Haepari observer loader does, with the candidate contract as the document, so `#/$defs/envelope` and `#/$defs/change_marker` must resolve. It then runs `ReadManifest` and `ReadDescribe` on the candidate bytes with `GOPROXY=off GOTOOLCHAIN=local`. Gul is never modified, and the copy is deleted afterwards. TASK-051 repeats the check on the packaged bytes. Only if that reader no longer builds does TASK-052 record the check as pending consumer verification by Gul.
 - **Static files.** The canonical bytes are `internal/controller/observerprofile/haepari-observer.schema.json` (contract) and `internal/controller/observerprofile/operations.json` (manifest), embedded with `go:embed`. `build/release.sh` copies them to `observer/haepari-observer.schema.json` and `observer/operations.json` in the archive, and the package qualification test checks them. The packaged tree verifier needs no change, because it checks every archived file against `SHA256SUMS`.
 
 ### Error table
 
-The manifest root `errors[]` uses only the keys `code`, `http_status`, `action_class` and `retryable`. It covers the codes that a profile-conformant request to a remote read can produce: the three protocol headers present, no parent-context or lock-grant header, only contract-declared query parameters, and an uncorrupted store. The same rows classify `haepari.observer/v1` stream `error` records by code; `http_status` does not apply there.
+The manifest root `errors[]` uses only the keys `code`, `http_status`, `action_class` and `retryable`. It covers the codes that a profile-conformant request to a remote read can produce: the three protocol headers present, no parent-context or lock-grant header, only contract-declared query parameters, and an uncorrupted store. It also covers the stored-record corruption rows described below. The same rows classify `haepari.observer/v1` stream `error` records by code; `http_status` does not apply there.
 
 | code | http_status | action_class | retryable | Native `retry` |
 | --- | --- | --- | --- | --- |
@@ -245,7 +245,7 @@ The manifest root `errors[]` uses only the keys `code`, `http_status`, `action_c
 - Describe and operations read no durable state: the installation id is held in memory and the bytes are embedded. They can fail only with `PROTOCOL_UNSUPPORTED`.
 - `error.message` is local-only untrusted text.
 
-**Stored-record corruption.** A stored record that fails validation can also surface through unchanged F1 mappings: `INVALID_REQUEST` from the closed result decoder, `UNSUPPORTED` from an unknown result schema, and `RESOURCE_BUSY` from an empty `result_json`. `UNSUPPORTED` and `RESOURCE_BUSY` are not table rows, so Gul's §2.4 unknown-code rule classes them `operator_repair`. Corruption that surfaces as `INVALID_REQUEST` is misclassified as `fix_request`; this is a known limitation. TASK-050's test that the table equals the implemented mapping covers profile-conformant requests plus the pinned fault below.
+**Stored-record corruption.** A stored record that fails validation can also surface through unchanged F1 mappings: `INVALID_REQUEST` from the closed result decoder, `UNSUPPORTED` from an unknown result schema, and `RESOURCE_BUSY` from an empty `result_json`. `UNSUPPORTED` and `RESOURCE_BUSY` are not table rows, so Gul's §2.4 unknown-code rule classes them `operator_repair`. Corruption that surfaces as `INVALID_REQUEST` is misclassified as `fix_request`; this is a known limitation. `RECOVERY_BLOCKED` stays in the table although only stored-record validation produces it on a remote read, for example a failed supplementary-evidence decode on `inspect`; Gul's unknown-code rule would give the same `operator_repair`, and the table-equality test excludes this one row explicitly. The test that the table equals the implemented mapping covers profile-conformant requests plus the pinned fault below.
 
 **Real fault mode.** The pinned recipe is a test-harness step for an isolated, disposable root only. It is never run against a registered, shared or system installation; Gul never opens tool databases (§11), and the E27 isolation rules apply.
 
@@ -253,7 +253,7 @@ The manifest root `errors[]` uses only the keys `code`, `http_status`, `action_c
 2. Run `sqlite3 <root>/state.sqlite "UPDATE managed_jobs SET result_json=CAST('{' AS BLOB) WHERE id='<finished job>'"`.
 3. Restart the controller.
 
-Expected: `jobs.list` and `inspect` both return 503 `STORAGE_UNAVAILABLE` with `retry: reconcile`. If startup refuses the store, use the write-while-running fallback. TASK-050 may also probe a non-destructive mode: another process holding an exclusive SQLite lock past the 5,000-millisecond busy timeout. TASK-050 tests the recipe, TASK-051 observes it on the delivered binary and TASK-052 states it.
+Expected: `jobs.list` and `inspect` both return 503 `STORAGE_UNAVAILABLE` with `retry: reconcile`. If startup refuses the store, use the write-while-running fallback; the controller starts on this store, so the fallback is not needed. The non-destructive alternative, another process holding an exclusive SQLite lock past the 5,000-millisecond busy timeout, is not tested. The controller integration suite tests the recipe; TASK-051 observes it on the delivered binary and TASK-052 states it.
 
 ### Describe, contract and digests
 
@@ -281,8 +281,8 @@ Describe itself is not pinned. `tool_version` does not identify the built artifa
 
 | Pinned document | sha256 |
 | --- | --- |
-| `haepari-observer.schema.json` | Recorded here by TASK-050 |
-| `operations.json` | Recorded here by TASK-050 |
+| `haepari-observer.schema.json` | `sha256:7be9c08bb512b46105698c5b6161510f1b951e8fb6f268ffc45d21f9453dd32e` |
+| `operations.json` | `sha256:de59765f090eae3696db8a2a52d0a987f41eedf80040c460502e1a131a87caa4` |
 
 ### Headers and bootstrap
 
@@ -310,26 +310,29 @@ Hello is optional.
 
 ### Peer ownership
 
-- **Mechanism.** On darwin only, the listener wrapper reads `LOCAL_PEERCRED` through `unix.GetsockoptXucred(fd, unix.SOL_LOCAL, unix.LOCAL_PEERCRED)` on the accepted connection. It requires `cr_version == XUCRED_VERSION`, then compares the peer UID with `os.Getuid()`, the identity that the root and ownership checks already use. Haepari is never installed setuid. Other platforms get no peer check and report `path-permissions`; Linux runtime qualification is deferred.
+- **Mechanism.** On darwin only, the listener wrapper reads `LOCAL_PEERCRED` through `unix.GetsockoptXucred(fd, unix.SOL_LOCAL, unix.LOCAL_PEERCRED)` on the accepted connection. It requires `cr_version == XUCRED_VERSION`, then compares the peer UID with `os.Getuid()`, the identity that the root and ownership checks already use. Haepari is never installed setuid. Other platforms get no peer check and report `path-permissions`; Linux runtime qualification is deferred. Unsupported platforms are tested through a darwin seam; no Linux build is run.
 - **Refusal.** A mismatch or an unreadable credential closes that connection before any byte is read, and `Accept` continues with the next connection. There is no envelope and no per-connection log. `Accept` propagates only the underlying listener's errors, unchanged, so closing the server still ends serving with `nil`. File modes and the owner-checked root remain mandatory.
-- **Behavior change.** Different-UID callers that the file modes let through, such as root through `sudo`, are refused. This conformance tightening follows the architecture's existing peer-ownership requirement and is approved under the EPIC-011 execution envelope. The [F1 record](../records/TASK-012-managed-core-freeze.md#epic-011-approved-f1-delta) lists it. TASK-050 adds the release note.
+- **Behavior change.** Different-UID callers that the file modes let through, such as root through `sudo`, are refused. This conformance tightening follows the architecture's existing peer-ownership requirement and is approved under the EPIC-011 execution envelope. The [F1 record](../records/TASK-012-managed-core-freeze.md#epic-011-approved-f1-delta) lists it. The v0.1.2 release notes state it.
 - **Evidence.** A real Darwin socket reads the same-UID credential. An injected credential reader shows a foreign UID refused and a read error refused, each followed by a same-UID `hello` that succeeds on the same server, and a clean close ends serving with `nil`. No real cross-user connection is attempted; [DF-013](../deferred-feedback.md#df-013-live-foreign-uid-peer-refusal) records that boundary.
 
 ### Client-header audit
 
 The client-context headers of §4.2 are advisory (D9). The controller records them for audit; they grant and restrict nothing.
 
-- **What is recorded.** Only requests that carry at least one `Aquarium-*` header from §4.2, matched by canonical header name. `Idempotency-Key` is not recorded. Absent headers mean a local caller, and no line is written. Malformed headers are not refused.
-- **Line format.** One JSON line per request: `{"schema":"haepari.client-audit/v1","at":"<UTC RFC 3339 seconds>","operation":…,"method":…,"status":…}` plus the headers. A header value is stored only if it is valid under §4.2; an invalid or duplicated header is stored as `"invalid"`. A valid `Aquarium-Context` is stored as `{"count":<number of refs>,"sha256":"<hex of the raw value>"}`, never as its refs.
-- **Size.** With every header at its §4.2 maximum, a line stays under 2 KiB, so the 4 KiB line cap is never reached in a valid configuration. A line that would exceed the cap is dropped, not truncated. For a stream or a blocking read, the line is written when the status is written.
-- **Storage.** `<root>/client-audit.jsonl`, mode 0600, written by one mutex-guarded writer. It is opened with `O_APPEND|O_CREAT|O_NOFOLLOW`, and before appending the writer checks for a regular file with the same owner and one link. At 1 MiB it is renamed to `client-audit.1.jsonl`, for 2 MiB in total; hard links are never used, because relocation refuses them. Writes are best effort and not fsynced; a failed write never fails the request.
-- **Isolation from the marker.** The audit is never stored in SQLite and never passes through the ledger commit, so audited reads never advance the change marker.
-- **Lifetime.** Entries are bounded by size and displaced only by rotation. Nothing expires them by time, purge does not touch them, and relocation carries them as inventoried regular files.
-- **Test vectors.** All headers at their maximum, a duplicated header and an invalid header.
+- **What is recorded.** Only requests that carry at least one of the 11 §4.2 headers, matched by canonical name: `Aquarium-Client`, `Aquarium-Actor`, `Aquarium-Actor-Via`, `Aquarium-Principal-Ref`, `Aquarium-Request-Id`, `Aquarium-Origin`, `Aquarium-Shell-Origin`, `Aquarium-Auth-Strength`, `Aquarium-Step-Up-At`, `Aquarium-Passive-Read` and `Aquarium-Context`. Other `Aquarium-*` names and `Idempotency-Key` are neither recorded nor a trigger. Absent headers mean a local caller, and no line is written. Malformed headers are not refused and never change the response.
+- **Line format.** One compact JSON line per request: `{"schema":"haepari.client-audit/v1","at":"<UTC RFC 3339 seconds>","operation":…,"method":…,"status":…}`, followed by the present headers as top-level canonical-name keys in §4.2 order. A header value is stored only if it is valid; an invalid or duplicated header is stored as `"invalid"`. A valid `Aquarium-Context` is stored as `{"count":<number of refs>,"sha256":"<hex of the raw value>"}`, never as its refs.
+- **Operation and method.** `operation` is the manifest id of the matched route, `describe` or `operations` for the profile routes, or `unknown` when no route or wildcard action matches. A gate refusal keeps the route's id with status 400, although its envelope says `handshake`, and an uncleaned path that the router redirects keeps the id of the route it cleans to, with status 307. These values are audit labels, not envelope names. `method` is `GET`, `HEAD`, `POST` or `"invalid"`.
+- **Validity.** Each header must appear once and match its §4.2 grammar. `Aquarium-Context` holds 1–16 references of the [attribution grammar](#carrier-and-validation), separated by `,` with one optional following space, at most 4,096 bytes in total; duplicates are valid and `count` counts elements. `Aquarium-Step-Up-At` is valid only when `Aquarium-Auth-Strength: step-up` is present once. `Aquarium-Passive-Read: 1` is valid only on `GET` or `HEAD` to one of the seven manifest reads; on Describe, operations and local-only routes it is `"invalid"`.
+- **Status.** The first status of 200 or above, as written. `Write`, `Flush` and `FlushError` imply 200, and so does a handler that returns without writing while the request is live. For a stream or a blocking read, the line is written when the status is written. A client that disconnects before any status leaves no line.
+- **Size.** Every value is grammar-bounded or replaced by `"invalid"` and needs no JSON escaping, so a line is at most 1,154 bytes for every input (1,144 with every header valid at its maximum). A line above the 4 KiB cap is dropped, not truncated; no input reaches it.
+- **Storage.** `<root>/client-audit.jsonl`, mode 0600, written by one mutex-guarded writer. It is opened with `O_APPEND|O_CREAT|O_NOFOLLOW|O_NONBLOCK`, so a FIFO at the path cannot block it, and the writer then requires a regular file owned by the controller user, with one link and `mode&0077 == 0`. At 1 MiB it is renamed to `client-audit.1.jsonl`, at most once per append, for 2 MiB in total; a line that still does not fit is dropped. Hard links are never used, because relocation refuses them. Writes are best effort and not fsynced; any failure drops the line and never fails the request. A short write, for example on a full disk, can leave a torn final line; readers skip a final line without a newline.
+- **Isolation from the marker.** The audit is never stored in SQLite and never passes through the ledger commit, and it resolves the operation only from the router and the static route table, so audited reads never advance the change marker.
+- **Lifetime.** Entries are bounded by size and displaced only by rotation. Nothing expires them by time, purge does not touch them, and relocation carries them as inventoried regular files. A relocation fixture shows both files inventoried with their sha256, carried byte-identically and appended to by the controller at the target.
+- **Test vectors.** All headers at their maximum; Actor, Origin and Passive-Read invalid with every other header at its maximum, the longest line; a duplicated header; one invalid value per header; both context rules; an invalid method; a gate refusal and a redirect; refusal of a symlink, a hard link, a directory, a 0644 file and a FIFO; rotation; a disconnect; and 32 concurrent requests.
 
 ## Sensitivity classification and event allowlist
 
-Published by TASK-050; the allowlist reflects the code at `a8d1b3a`.
+Published by TASK-050; the kind-coverage, field-path and handle-denylist tests keep the allowlist equal to the emitted kinds.
 
 - Haepari redacts nothing. An observer copies only the fields listed here, on its server side, before any browser response, the same way for pages, streams and resynchronization records. An unlisted field or kind is denied, historical kinds included.
 - Every displayable string that originates in caller, spec or operator input is untrusted text and is rendered escaped, including allowlisted event payload fields.
@@ -404,11 +407,16 @@ Per-kind event payload allowlist. It covers all 54 emitted kinds, and keys match
 | `vm_ssh_measurement_gap` | `reason` |
 | `resync_checkpoint` | `purged_through` |
 
-TASK-050 adds two coverage tests. The first collects the literal event kinds and the six dynamic helper kinds from the source and fails on any kind missing from this table, so a new kind must update it. The second marshals a representative payload for each kind and asserts that every allowlisted path exists, which catches casing drift such as `NoOwnedEffect`.
+Six helpers emit 16 kinds from a kind argument rather than a literal: `AdvanceLocal` (`ready`, `collecting`, `cleaning`, `settling`), `RecordLocalPhase` (`phase_intent`, `phase_observed`), `RecordVMPrepared` (`vm_prepared`, `vm_retained`), `recordVMTransportFact` (`vm_transport_binding`, `vm_transport_admission`), `RecordVMSSHMeasurement` (`vm_ssh_exchange_start`, `vm_ssh_exchange_complete`) and `retentionEvent` (`purge_intent`, `purge_completed`, `evidence_recovery_intent`, `evidence_recovery_observed`). Three tests in `internal/managed` keep this table equal to the code:
+
+- **Kind coverage.** It parses the package source, resolves the six helpers' kinds and every literal kind, and fails unless they equal the 54 kinds of this table, so a new kind must update it.
+- **Field paths.** It builds each payload from its source type or literal and asserts that every allowlisted path is emitted for its kind as a scalar or an array of scalars, which catches casing drift such as `NoOwnedEffect`.
+- **Handle denylist.** No segment of an allowlisted path may name a never-displayable handle. Matching ignores case and `_`. It also refuses the key `path` and keys ending in `uuid`, `root`, `paths`, `reference`, `references` or `boot`, such as `vm_uuid` or `object_paths`. Negative controls such as `identity.RunID` prove that the check fails.
 
 ## Limitations
 
 - The peer check is implemented on darwin only. A real cross-user refusal is not observed ([DF-013](../deferred-feedback.md#df-013-live-foreign-uid-peer-refusal)).
+- No check compiles the `!darwin` peer file, because no Linux build or cross-build is run; the unsupported branch is tested through a darwin seam.
 - Stored-record corruption that surfaces as `INVALID_REQUEST` is classified `fix_request`.
 - A wiped and recreated store at the same path keeps its `installation_id`; only the epoch change reveals it.
 - The marker may advance without a visible change, and consumers must tolerate it.

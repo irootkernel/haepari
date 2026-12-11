@@ -25,6 +25,8 @@ fi
 for required in README.md packaging/examples/resource-local.json \
     packaging/examples/resource-lock.json packaging/examples/job-local-auto.json \
     packaging/examples/job-local-manual.json skill/use-haepari/SKILL.md \
+    internal/controller/observerprofile/haepari-observer.schema.json \
+    internal/controller/observerprofile/operations.json \
     LICENSE THIRD_PARTY_NOTICES.txt build/build.sh; do
     if [ ! -e "$required" ]; then
         echo "missing package input: $required (run from the repository root)" >&2
@@ -46,7 +48,7 @@ staging=$(mktemp -d "/tmp/haepari-release-$version.XXXXXX")
 staging=$(cd "$staging" && pwd -P)
 trap 'rm -rf "$staging"' EXIT
 tree="$staging/$name"
-mkdir -p "$tree/skill" "$tree/examples" "$tree/tools"
+mkdir -p "$tree/skill" "$tree/examples" "$tree/tools" "$tree/observer"
 
 sh build/build.sh "$tree/haepari" "$version"
 cp README.md "$tree/README.md"
@@ -58,6 +60,10 @@ cp tools/toolchain "$tree/tools/toolchain"
 cp packaging/verify-tree "$tree/verify-tree"
 cp packaging/verify_tree.py "$tree/verify_tree.py"
 cp packaging/examples/*.json "$tree/examples/"
+# The observer profile's pinned contract and manifest, byte-identical to the
+# copies the binary embeds and serves.
+cp internal/controller/observerprofile/haepari-observer.schema.json "$tree/observer/haepari-observer.schema.json"
+cp internal/controller/observerprofile/operations.json "$tree/observer/operations.json"
 cp -R skill/use-haepari "$tree/skill/use-haepari"
 
 # SHA256SUMS covers every file in the tree except itself, in sorted order.

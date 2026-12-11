@@ -435,20 +435,37 @@ var _ = ginkgo.Describe("Task049ChangesWait", ginkgo.Label("integration"), func(
 			"/v1/jobs/" + active.JobID, "/v1/jobs/" + active.JobID + "?attribution=1", "/v1/jobs/" + active.JobID + "/events",
 			"/v1/jobs/" + finished.JobID + "/events?follow=1", "/v1/locks", "/v1/locks?active=1", "/v1/locks?attribution=1",
 			"/v1/changes/wait?after=none", "/v1/changes/wait?after=" + m.String() + "&timeout=0s",
+			"/aquarium/v1/describe", "/aquarium/v1/operations",
 		}
+		// TASK-050 (V78): the client-header audit is active. Every §4.2 header at
+		// its maximum, and the duplicated variant, add one line per request and
+		// never touch the store; requests without a §4.2 header add none.
+		maxHeaders := auditHeaderPairs(auditMaxValues())
+		audited := 0
 		for _, headers := range [][]string{
 			nil,
 			{"Aquarium-Context", string(maxContext)},
 			{"Aquarium-Context", string(maxContext), "Aquarium-Context", refs},
+			maxHeaders,
+			append(append([]string{}, maxHeaders...), "Aquarium-Client", "gul/1.0"),
 		} {
 			for _, path := range paths {
 				reply := task049Get(f.server.URL, path, false, headers...)
 				gomega.Expect(reply.status).To(gomega.Equal(200), path+" "+string(reply.raw))
 				gomega.Expect(task049Current(f.s)).To(gomega.Equal(m), path)
 			}
+			if headers != nil {
+				audited += len(paths)
+			}
+			lines := auditLines(f.root.Path)
+			gomega.Expect(lines).To(gomega.HaveLen(audited))
+			for _, line := range lines {
+				gomega.Expect(auditRecord(line)["status"]).To(gomega.Equal(200.0))
+			}
 		}
 		gomega.Expect(task049Marker(task049Wait(f.server.URL, "after="+m.String()+"&timeout=0s"))).To(gomega.Equal(m))
 		gomega.Expect(task049RowCounts(f.db)).To(gomega.Equal(counts))
+		gomega.Expect(f.s.audit.dropped.Load()).To(gomega.BeZero())
 	})
 
 	ginkgo.It("stays unchanged while idle workers run (negative control)", func() {

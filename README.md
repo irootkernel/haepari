@@ -11,7 +11,8 @@ The first release targets one macOS arm64 machine, one user and one already-runn
 Select a versioned archive and its matching checksum sidecar from
 [GitHub Releases](https://github.com/irootkernel/haepari/releases). The archive
 contains the standalone `haepari` CLI/controller, this `README.md`, the complete
-`skill/use-haepari/` tree, portable `examples/`, `verify-tree`, `verify_tree.py`, `toolchains.env`,
+`skill/use-haepari/` tree, portable `examples/`, the observer profile's pinned
+contract and operation manifest under `observer/`, `verify-tree`, `verify_tree.py`, `toolchains.env`,
 `tools/toolchain`, `build-metadata.json`, `SHA256SUMS`,
 the MIT `LICENSE`, and `THIRD_PARTY_NOTICES.txt` for the bundled runtime and
 dependencies. Installation is explicit; the archive does not install

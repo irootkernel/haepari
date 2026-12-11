@@ -1,0 +1,840 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Haepari observer contract (observer-profile/v1)",
+  "$comment": "Single-file contract for the seven remote reads of the Haepari operation manifest: the haepari.envelope/v1 envelope, their responses, the haepari.observer/v1 follow records, the change marker and the request query parameters. Objects stay open except change_marker and the query definitions. docs/contracts/observer.md is the normative text.",
+  "$defs": {
+    "envelope": {
+      "$comment": "haepari.envelope/v1. A failure has ok false and error; data is then absent.",
+      "type": "object",
+      "required": [
+        "schema",
+        "operation",
+        "ok"
+      ],
+      "properties": {
+        "schema": {
+          "const": "haepari.envelope/v1"
+        },
+        "operation": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "data": {
+          "$comment": "Operation-specific; the *_response definitions narrow it."
+        },
+        "error": {
+          "$ref": "#/$defs/error"
+        }
+      }
+    },
+    "error": {
+      "type": "object",
+      "required": [
+        "code",
+        "message",
+        "retry"
+      ],
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string",
+          "$comment": "Local-only untrusted text."
+        },
+        "retry": {
+          "enum": [
+            "none",
+            "retry_same_key",
+            "reconcile"
+          ]
+        }
+      }
+    },
+    "observer_record": {
+      "$comment": "One NDJSON record of GET /v1/jobs/{id}/events with follow=1.",
+      "type": "object",
+      "required": [
+        "schema",
+        "type",
+        "job_id",
+        "cursor"
+      ],
+      "properties": {
+        "schema": {
+          "const": "haepari.observer/v1"
+        },
+        "type": {
+          "enum": [
+            "page",
+            "resync",
+            "heartbeat",
+            "end",
+            "error"
+          ]
+        },
+        "job_id": {
+          "type": "string"
+        },
+        "events": {
+          "$ref": "#/$defs/event_batch"
+        },
+        "error": {
+          "$ref": "#/$defs/error"
+        },
+        "cursor": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reason": {
+          "type": "string"
+        }
+      }
+    },
+    "change_marker": {
+      "$comment": "The data of the changes.wait envelope; the full response is #/$defs/changes_wait_response.",
+      "type": "object",
+      "required": [
+        "epoch",
+        "generation"
+      ],
+      "properties": {
+        "epoch": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "generation": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "resources_list_response": {
+      "$comment": "resources.list: GET /v1/resources",
+      "allOf": [
+        {
+          "$ref": "#/$defs/envelope"
+        },
+        {
+          "properties": {
+            "data": {
+              "type": "object",
+              "required": [
+                "resources",
+                "more"
+              ],
+              "properties": {
+                "resources": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/resource_status"
+                  }
+                },
+                "next_cursor": {
+                  "type": "string"
+                },
+                "more": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "resource_inspect_response": {
+      "$comment": "resource.inspect: GET /v1/resources/{id}",
+      "allOf": [
+        {
+          "$ref": "#/$defs/envelope"
+        },
+        {
+          "properties": {
+            "data": {
+              "$ref": "#/$defs/resource_status"
+            }
+          }
+        }
+      ]
+    },
+    "jobs_list_response": {
+      "$comment": "jobs.list: GET /v1/jobs",
+      "allOf": [
+        {
+          "$ref": "#/$defs/envelope"
+        },
+        {
+          "properties": {
+            "data": {
+              "type": "object",
+              "required": [
+                "jobs",
+                "more"
+              ],
+              "properties": {
+                "jobs": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/job_row"
+                  }
+                },
+                "next_cursor": {
+                  "type": "string"
+                },
+                "more": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "inspect_response": {
+      "$comment": "inspect: GET /v1/jobs/{id}; suite and context_refs only with attribution=1",
+      "allOf": [
+        {
+          "$ref": "#/$defs/envelope"
+        },
+        {
+          "properties": {
+            "data": {
+              "type": "object",
+              "required": [
+                "receipt"
+              ],
+              "properties": {
+                "receipt": {
+                  "$ref": "#/$defs/receipt"
+                },
+                "queue_blocker": {
+                  "type": "object",
+                  "properties": {
+                    "reason": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "properties": {
+                        "resource_id": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                },
+                "result": {
+                  "$ref": "#/$defs/result"
+                },
+                "supplementary": {
+                  "$comment": "Local-only; contains the artifact-root host path."
+                },
+                "suite": {
+                  "type": "string"
+                },
+                "context_refs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "minItems": 1,
+                  "maxItems": 16
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "events_response": {
+      "$comment": "events: GET /v1/jobs/{id}/events (page form)",
+      "allOf": [
+        {
+          "$ref": "#/$defs/envelope"
+        },
+        {
+          "properties": {
+            "data": {
+              "$ref": "#/$defs/event_batch"
+            }
+          }
+        }
+      ]
+    },
+    "locks_list_response": {
+      "$comment": "locks.list: GET /v1/locks",
+      "allOf": [
+        {
+          "$ref": "#/$defs/envelope"
+        },
+        {
+          "properties": {
+            "data": {
+              "type": "object",
+              "required": [
+                "installation_id",
+                "now",
+                "requests"
+              ],
+              "properties": {
+                "installation_id": {
+                  "type": "string"
+                },
+                "now": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "requests": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/lock_request_row"
+                  }
+                },
+                "more": {
+                  "type": "boolean"
+                },
+                "next_cursor": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "changes_wait_response": {
+      "$comment": "changes.wait: GET /v1/changes/wait",
+      "allOf": [
+        {
+          "$ref": "#/$defs/envelope"
+        },
+        {
+          "properties": {
+            "data": {
+              "$ref": "#/$defs/change_marker"
+            }
+          }
+        }
+      ]
+    },
+    "resource_status": {
+      "type": "object",
+      "required": [
+        "resource_id",
+        "kind",
+        "availability"
+      ],
+      "properties": {
+        "advisory_grants": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "advisory_queued": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "mutation": {
+          "$comment": "Never displayable; holds the mutation key.",
+          "type": "object"
+        },
+        "resource_id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "configuration_digest": {
+          "type": "string"
+        },
+        "config_revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "availability_revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "availability": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "capacity": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "occupancy": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "lease_generation": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "idle_since": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "receipt": {
+      "type": "object",
+      "required": [
+        "job_id",
+        "job_revision",
+        "job_state",
+        "event_cursor"
+      ],
+      "properties": {
+        "admission": {
+          "type": "object",
+          "properties": {
+            "sequence": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "request_key": {
+              "type": "string"
+            },
+            "submitted_digest": {
+              "type": "string"
+            },
+            "input_digest": {
+              "type": "string"
+            },
+            "object_id": {
+              "type": "string"
+            },
+            "resource_id": {
+              "type": "string"
+            },
+            "resource_config_revision": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "environment_profile_id": {
+              "type": "string"
+            },
+            "environment_profile_digest": {
+              "type": "string"
+            },
+            "admitted_at": {
+              "type": "string"
+            }
+          }
+        },
+        "result_status": {
+          "type": "string"
+        },
+        "job_id": {
+          "type": "string"
+        },
+        "job_revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "job_state": {
+          "type": "string"
+        },
+        "resource_id": {
+          "type": "string"
+        },
+        "resource_config_revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "resource_availability_revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "resource_availability": {
+          "type": "string"
+        },
+        "slot": {
+          "type": "integer"
+        },
+        "lease_generation": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "resource_occupancy": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "global_occupancy": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "capacity_delta": {
+          "type": "integer"
+        },
+        "verdict": {
+          "type": "string"
+        },
+        "event_cursor": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "result": {
+      "$comment": "Artifacts, logs, evidence gaps, observations and protected evidence are local-only and not described.",
+      "type": "object",
+      "required": [
+        "schema",
+        "job_id"
+      ],
+      "properties": {
+        "schema": {
+          "type": "string"
+        },
+        "job_id": {
+          "type": "string"
+        },
+        "resource_id": {
+          "type": "string"
+        },
+        "resource_revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "lease_generation": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "job_state": {
+          "type": "string"
+        },
+        "resource_availability": {
+          "type": "string"
+        },
+        "workload_outcome": {
+          "type": "string"
+        },
+        "evidence_completeness": {
+          "type": "string"
+        },
+        "cleanup_outcome": {
+          "type": "string"
+        },
+        "final_verdict": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "native_exit_code": {
+          "type": "integer"
+        },
+        "native_signal": {
+          "type": "string"
+        },
+        "timings": {
+          "type": "object"
+        }
+      }
+    },
+    "job_row": {
+      "$comment": "suite and context_refs appear only with attribution=1.",
+      "type": "object",
+      "required": [
+        "receipt"
+      ],
+      "properties": {
+        "receipt": {
+          "$ref": "#/$defs/receipt"
+        },
+        "queue_position": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "result": {
+          "$ref": "#/$defs/result"
+        },
+        "suite": {
+          "type": "string"
+        },
+        "context_refs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "minItems": 1,
+          "maxItems": 16
+        }
+      }
+    },
+    "event_batch": {
+      "type": "object",
+      "required": [
+        "events",
+        "current_cursor",
+        "next_cursor",
+        "snapshot",
+        "more"
+      ],
+      "properties": {
+        "events": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/event"
+          }
+        },
+        "resync": {
+          "$ref": "#/$defs/receipt"
+        },
+        "current_cursor": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "next_cursor": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "snapshot": {
+          "$ref": "#/$defs/receipt"
+        },
+        "more": {
+          "type": "boolean"
+        }
+      }
+    },
+    "event": {
+      "type": "object",
+      "required": [
+        "cursor",
+        "job_id",
+        "kind"
+      ],
+      "properties": {
+        "cursor": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "job_id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "payload": {
+          "$comment": "Copy only the per-kind allowlist in docs/contracts/observer.md."
+        }
+      }
+    },
+    "lock_request_row": {
+      "$comment": "context_refs appears only with attribution=1.",
+      "type": "object",
+      "required": [
+        "lock_id",
+        "state",
+        "sequence"
+      ],
+      "properties": {
+        "installation_id": {
+          "type": "string"
+        },
+        "lock_id": {
+          "type": "string"
+        },
+        "request_id": {
+          "type": "string"
+        },
+        "request_key": {
+          "type": "string"
+        },
+        "holder": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "grant_id": {
+          "type": "string"
+        },
+        "generation": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "slot": {
+          "type": "integer"
+        },
+        "queued_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "queue_deadline": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "granted_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "liveness_deadline": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "max_hold_deadline": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "liveness_seconds": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_hold_seconds": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ended_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "forced": {
+          "type": "boolean"
+        },
+        "context_refs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "minItems": 1,
+          "maxItems": 16
+        }
+      }
+    },
+    "resources_list_query": {
+      "$comment": "Query of resources.list; each key at most once.",
+      "type": "object",
+      "properties": {
+        "cursor": {
+          "type": "string"
+        },
+        "limit": {
+          "type": "string",
+          "pattern": "^[0-9]+$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "resource_inspect_query": {
+      "$comment": "resource.inspect declares no query.",
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "jobs_list_query": {
+      "$comment": "Query of jobs.list; each key at most once. Send active or attribution only after observer-reads/v1.",
+      "type": "object",
+      "properties": {
+        "resource": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "cursor": {
+          "type": "string"
+        },
+        "limit": {
+          "type": "string",
+          "pattern": "^[0-9]+$"
+        },
+        "active": {
+          "const": "1"
+        },
+        "attribution": {
+          "const": "1"
+        }
+      },
+      "additionalProperties": false
+    },
+    "inspect_query": {
+      "$comment": "Query of inspect. Send attribution only after observer-reads/v1.",
+      "type": "object",
+      "properties": {
+        "attribution": {
+          "const": "1"
+        }
+      },
+      "additionalProperties": false
+    },
+    "events_query": {
+      "$comment": "Query of events; each key at most once.",
+      "type": "object",
+      "properties": {
+        "after": {
+          "type": "string",
+          "pattern": "^[0-9]+$"
+        },
+        "limit": {
+          "type": "string",
+          "pattern": "^[0-9]+$"
+        },
+        "follow": {
+          "enum": [
+            "1",
+            "true",
+            "0",
+            "false"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "locks_list_query": {
+      "$comment": "Query of locks.list; each key at most once. Send active or attribution only after observer-reads/v1.",
+      "type": "object",
+      "properties": {
+        "lock": {
+          "type": "string"
+        },
+        "cursor": {
+          "type": "string"
+        },
+        "limit": {
+          "type": "string",
+          "pattern": "^[0-9]+$"
+        },
+        "active": {
+          "const": "1"
+        },
+        "attribution": {
+          "const": "1"
+        }
+      },
+      "additionalProperties": false
+    },
+    "changes_wait_query": {
+      "$comment": "Query of changes.wait; after is required by the server, timeout is a Go duration from 0 to 60s.",
+      "type": "object",
+      "properties": {
+        "after": {
+          "type": "string",
+          "pattern": "^(none|[0-9a-f]{32}:(0|[1-9][0-9]{0,19}))$"
+        },
+        "timeout": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

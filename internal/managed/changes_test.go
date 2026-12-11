@@ -53,8 +53,9 @@ var _ = ginkgo.Describe("Task049ChangeMarkerGrammar", ginkgo.Label("unit"), func
 		gomega.Expect(DefaultChangesWait).To(gomega.Equal(25 * time.Second))
 		gomega.Expect(MaxChangesWait).To(gomega.Equal(60 * time.Second))
 		gomega.Expect(ControllerObservationCapability).To(gomega.Equal("controller-observation/v1"))
-		gomega.Expect(Capabilities()).To(gomega.HaveLen(11))
+		gomega.Expect(Capabilities()).To(gomega.HaveLen(12))
 		gomega.Expect(Capabilities()[10]).To(gomega.Equal(ControllerObservationCapability))
+		gomega.Expect(Capabilities()[11]).To(gomega.Equal(ObserverProfileCapability))
 	})
 
 	ginkgo.It("mints a fresh 32-digit lowercase hex epoch", func() {

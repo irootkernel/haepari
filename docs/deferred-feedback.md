@@ -68,7 +68,7 @@ This document owns small follow-up checks intentionally postponed from current w
 
 ## DF-013: Live foreign-UID peer refusal
 
-- **Disposition:** Planned TASK-050 qualification boundary, selected by TASK-046. The darwin peer check is verified with a real same-UID socket credential and an injected credential reader; a real connection from another user account is not attempted.
+- **Disposition:** TASK-050 qualification boundary, selected by TASK-046. The darwin peer check is verified with a real same-UID socket credential and an injected credential reader; a real connection from another user account is not attempted.
 - **Owner:** Haepari maintainer, with TASK-050 owning the peer check and the [observer contract](contracts/observer.md#peer-ownership) its rule.
 - **Reason:** A real cross-user connection needs a second macOS account or a `sudo` caller. Neither is part of the single-user development scope, and the refusal compares the UID that the injected reader returns, so the injected cases exercise the same decision.
 - **Re-entry condition:** Before relying on the refusal against a real second local account, or when a regression report involves a different-UID caller, arrange an authorized second-account or `sudo` observation against an isolated controller.

@@ -109,21 +109,21 @@ Requirement coverage: HP-REQ-091.
 
 #### Implement
 
-- [ ] Enforce the peer-ownership check on the control socket where the platform supports it, keeping filesystem permissions mandatory.
-- [ ] Publish the static describe document and operation manifest for the named read subset, including classes, blocking and effect markers, event modes and the per-code error table, with every mutation local-only.
-- [ ] Publish the field sensitivity classification in the canonical contract, with the display allowlist for each event kind.
+- [x] Enforce the peer-ownership check on the control socket where the platform supports it, keeping filesystem permissions mandatory.
+- [x] Publish the static describe document and operation manifest for the named read subset, including classes, blocking and effect markers, event modes and the per-code error table, with every mutation local-only.
+- [x] Publish the field sensitivity classification in the canonical contract, with the display allowlist for each event kind.
 
 #### Do not
 
-- [ ] Do not add a TCP listener, replace the native envelope, infer an operation class from its HTTP method, or grant or restrict authority from advisory client headers.
+- [x] Do not add a TCP listener, replace the native envelope, infer an operation class from its HTTP method, or grant or restrict authority from advisory client headers.
 
 #### Verify
 
-- [ ] Verify foreign-peer refusal on a supported platform, that the manifest equals the served read subset and the implemented error mapping, that the event allowlist covers every emitted event kind and names no field carrying a handle, and that existing same-user clients keep working.
+- [x] Verify foreign-peer refusal on a supported platform, that the manifest equals the served read subset and the implemented error mapping, that the event allowlist covers every emitted event kind and names no field carrying a handle, and that existing same-user clients keep working.
 
 #### Done when
 
-- [ ] A same-user observer can bind one installation and consume the declared read subset from published documents alone.
+- [x] A same-user observer can bind one installation and consume the declared read subset from published documents alone.
 
 ## TASK-051
 

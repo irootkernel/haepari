@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/irootkernel/haepari/internal/client"
@@ -89,6 +90,38 @@ func expectRelocatedHistory(db *sql.DB, s *runtimeServer, id, key string, job ma
 		return retained
 	}
 	recoveryBefore := recoveryRows(db)
+	// r046b-C02: both client-audit files are ordinary private root files that
+	// relocation inventories, carries byte-identically and leaves appendable.
+	auditNames := []string{clientAuditFile, clientAuditRotated}
+	auditServer := httptest.NewServer(s.routes())
+	s.audit.limit = 300
+	for range 3 {
+		gomega.Expect(mustAudit(auditServer.URL, "GET", "/v1/jobs/"+id, "Aquarium-Client", "gul/1.0", "Aquarium-Request-Id", strings.Repeat("q", 64))).To(gomega.Equal(200))
+	}
+	auditServer.Close()
+	auditBefore := map[string][]byte{}
+	readAudit := func(rootPath string) map[string][]byte {
+		files := map[string][]byte{}
+		for _, name := range auditNames {
+			raw, err := os.ReadFile(filepath.Join(rootPath, name))
+			gomega.Expect(err).NotTo(gomega.HaveOccurred())
+			gomega.Expect(raw).NotTo(gomega.BeEmpty())
+			files[name] = raw
+		}
+		return files
+	}
+	auditBefore = readAudit(s.root.Path)
+	expectAuditInventory := func(files []relocation.File) {
+		found := map[string]relocation.File{}
+		for _, file := range files {
+			found[file.Path] = file
+		}
+		for _, name := range auditNames {
+			gomega.Expect(found).To(gomega.HaveKey(name))
+			gomega.Expect(found[name].Kind).To(gomega.Equal("file"))
+			gomega.Expect(found[name].SHA256).To(gomega.Equal(relocation.Digest(auditBefore[name])))
+		}
+	}
 	supplementaryBefore, err := s.ledger.SupplementaryEvidence(id)
 	gomega.Expect(err).NotTo(gomega.HaveOccurred())
 	stableManifest := func(manifest managed.ArtifactManifest) managed.ArtifactManifest {
@@ -159,9 +192,11 @@ func expectRelocatedHistory(db *sql.DB, s *runtimeServer, id, key string, job ma
 	}}
 	p, err := relocation.NewPlan(a, b, backup, env)
 	gomega.Expect(err).NotTo(gomega.HaveOccurred())
+	expectAuditInventory(p.Files)
 	receipt, err := relocation.Operate(p, "apply", env)
 	gomega.Expect(err).NotTo(gomega.HaveOccurred())
 	gomega.Expect(receipt.InstallationID).To(gomega.Equal(s.installationID()))
+	gomega.Expect(readAudit(target)).To(gomega.Equal(auditBefore))
 	for relative, raw := range immutable {
 		p := filepath.Join(target, relative)
 		gomega.Expect(os.ReadFile(p)).To(gomega.Equal(raw))
@@ -197,6 +232,19 @@ func expectRelocatedHistory(db *sql.DB, s *runtimeServer, id, key string, job ma
 		afterClient, closeAfter := relocationClient(current)
 		defer closeAfter()
 		defer ownership.Close()
+		gomega.Expect(readAudit(rootPath)).To(gomega.Equal(auditBefore))
+		described := profileGet(unixHTTPClient(moved.SocketPath), "/aquarium/v1/describe", "Aquarium-Client", "gul/1.0")
+		gomega.Expect(described.status).To(gomega.Equal(200))
+		var describe describeDocument
+		gomega.Expect(json.Unmarshal(described.raw, &describe)).To(gomega.Succeed())
+		gomega.Expect(describe.InstanceID).To(gomega.Equal(s.installationID()))
+		appended := readAudit(rootPath)
+		gomega.Expect(appended[clientAuditRotated]).To(gomega.Equal(auditBefore[clientAuditRotated]))
+		gomega.Expect(appended[clientAuditFile]).To(gomega.HavePrefix(string(auditBefore[clientAuditFile])))
+		added := strings.TrimPrefix(string(appended[clientAuditFile]), string(auditBefore[clientAuditFile]))
+		gomega.Expect(strings.Count(added, "\n")).To(gomega.Equal(1))
+		gomega.Expect(auditRecord(added)["operation"]).To(gomega.Equal("describe"))
+		auditBefore = appended
 		manifestAfter, _, err := afterClient.Artifacts(ctx, id)
 		gomega.Expect(err).NotTo(gomega.HaveOccurred())
 		gomega.Expect(stableManifest(manifestAfter)).To(gomega.Equal(manifestBefore))
@@ -265,6 +313,7 @@ func expectRelocatedHistory(db *sql.DB, s *runtimeServer, id, key string, job ma
 	next, err := relocation.NewPlan(a, b, filepath.Join(parent, "forward-backup"), env)
 	gomega.Expect(err).NotTo(gomega.HaveOccurred())
 	gomega.Expect(next.Predecessor).NotTo(gomega.BeNil())
+	expectAuditInventory(next.Files)
 	_, err = relocation.Operate(next, "apply", env)
 	gomega.Expect(err).NotTo(gomega.HaveOccurred())
 	checkHistory(target, "forward")

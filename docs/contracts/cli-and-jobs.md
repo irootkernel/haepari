@@ -9,7 +9,7 @@ This contract describes managed Jobs. TASK-033 implements `resource register`, `
 | Command | Contract |
 | --- | --- |
 | `haepari version --json` | Report product version, source identity, and executable identity without starting a daemon. |
-| `haepari capabilities --json` | Report protocol versions and compiled/backend-qualified capabilities separately, including implemented `managed-execution/v1`, `durable-observation/v1`, `advisory-lock/v1`, `managed-recovery/v1`, `artifact-delivery/v1`, `evidence-retention/v1`, `job-evidence-recovery/v1`, `persistent-guest-identity/v1`, `attribution/v1`, `observer-reads/v1` and `controller-observation/v1`. |
+| `haepari capabilities --json` | Report protocol versions and compiled/backend-qualified capabilities separately, including implemented `managed-execution/v1`, `durable-observation/v1`, `advisory-lock/v1`, `managed-recovery/v1`, `artifact-delivery/v1`, `evidence-retention/v1`, `job-evidence-recovery/v1`, `persistent-guest-identity/v1`, `attribution/v1`, `observer-reads/v1`, `controller-observation/v1` and `observer-profile/v1`. |
 | `haepari doctor --resource <id> --json` | Implemented read-only selected-resource prerequisites; never boot or repair a VM. |
 | `haepari daemon run [--root <absolute-private-root>] [--config <private-file>] [--global-limit <positive-int>] [--host-macos-guest-limit 1|2]` | Run the exclusive local controller in the foreground. `--root` wins over `HAEPARI_HOME` and must be absolute. `--config` is a private file, resolved from the working directory when relative, and does not select the root. Both limits default to 1 and invalid values refuse before state creation. |
 | `haepari runner start/inspect/watch/cancel --request <absolute-request.json> [--json]` | Transient local supervisor protocol over an existing private, identity-bound request; no admission or capacity mutation. |
@@ -132,7 +132,7 @@ The implementation may perform bounded internal liveness checks. TASK-008 uses b
 
 ### Implemented local observer wire format
 
-The standalone `capabilities --json` response lists compiled feature identifiers in `capabilities`, separately from `protocol_versions`, `compiled_backends` and `qualified_backends`. The current implementation reports eleven: `managed-execution/v1`, `durable-observation/v1`, `advisory-lock/v1`, `managed-recovery/v1`, `artifact-delivery/v1`, `evidence-retention/v1`, `job-evidence-recovery/v1`, `persistent-guest-identity/v1`, `attribution/v1`, `observer-reads/v1` and `controller-observation/v1`; this feature report does not claim live backend qualification.
+The standalone `capabilities --json` response lists compiled feature identifiers in `capabilities`, separately from `protocol_versions`, `compiled_backends` and `qualified_backends`. The current implementation reports twelve: `managed-execution/v1`, `durable-observation/v1`, `advisory-lock/v1`, `managed-recovery/v1`, `artifact-delivery/v1`, `evidence-retention/v1`, `job-evidence-recovery/v1`, `persistent-guest-identity/v1`, `attribution/v1`, `observer-reads/v1`, `controller-observation/v1` and `observer-profile/v1`; this feature report does not claim live backend qualification.
 
 Closed operation envelopes are bounded to 4 MiB, allowing result inventories and bounded observation pages above the 1 MiB input-document limit. Response payloads may contain literal angle brackets; illustrative input placeholders are not a response-validation rule. Known unavailable-result errors retain `RESULT_UNAVAILABLE` and exit 2.
 
@@ -290,15 +290,16 @@ TASK-049 implements `controller-observation/v1` under the [observer contract](ob
 - `changes wait` exits 0 for any marker, including an unchanged one; 2 for a usage error, `INVALID_REQUEST` or `UNSUPPORTED`; and 6 for storage or transport failure, for a reply whose marker data is invalid (with empty stdout) and for SIGINT or SIGTERM cancellation. The client bounds the request at its timeout plus 5 seconds.
 - Existing commands, routes, responses and exits are unchanged. Machine-readable help is unchanged until TASK-051 appends the row selected below.
 
-## Selected for v0.1.2 (EPIC-011; implemented by TASK-050)
+## Observer profile (TASK-050)
 
-This section is selected, not implemented. The [observer contract](observer.md) holds the complete rules, and each implementing Task moves its part into current-behavior text when it delivers. TASK-047's `attribution/v1`, TASK-048's `observer-reads/v1` and TASK-049's `controller-observation/v1` are current behavior, described above. Every new flag, command, field and route here is optional and capability-gated; without them, commands, responses and exits behave as above. The exception is TASK-050's darwin peer check, which refuses callers with a different UID.
+TASK-050 implements `observer-profile/v1` under the [observer contract](observer.md#observer-profile), which owns the manifest, the error table, Describe, the pinned contract and digests, bootstrap, the peer check and the client-header audit.
 
-| Capability | Task | Planned surface |
-| --- | --- | --- |
-| `observer-profile/v1` | TASK-050 | `GET /aquarium/v1/describe`, `GET /aquarium/v1/operations`, the darwin peer check and the client-header audit |
+- `GET /aquarium/v1/describe` and `GET /aquarium/v1/operations` are served bare, without the envelope, and require all three protocol headers like every other route except hello. They read no durable state. The operation manifest and the JSON Schema contract are embedded bytes whose digests [observer.md](observer.md#describe-contract-and-digests) pins, and the release archive ships them under `observer/`.
+- On darwin, the controller refuses a control-socket connection whose peer UID differs from its own, including root callers through `sudo`, by closing it before reading any byte. There is no envelope and no exit change; a refused CLI sees a transport failure. Other platforms report `path-permissions` and keep the file-mode checks.
+- Requests that carry an Aquarium client-context header add one bounded line to the private `client-audit.jsonl` under the root ([client-header audit](observer.md#client-header-audit)). The headers are advisory: they never change a request, a response or an exit.
+- No CLI command or flag is added; the CLI and machine-readable help are unchanged. Without the new routes and headers, requests, responses and exits are byte-identical to v0.1.1, apart from the peer refusal.
 
-- The CLI checks the capability before using a new flag or command. A missing capability returns a stderr `UNSUPPORTED` issue, exit 2 and no operation request, as the advisory-lock commands and `--context-ref` already do.
+## Machine-readable help additions (v0.1.2; appended by TASK-051)
 
 Machine-readable help gains these rows, appended once by TASK-051 after the existing row of the same command; existing rows stay byte-identical and `haepari.help/v1` `Schemas` is unchanged:
 
