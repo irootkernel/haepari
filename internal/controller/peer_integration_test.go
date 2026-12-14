@@ -62,6 +62,12 @@ type scriptedReader struct {
 	calls  int
 }
 
+func (r *scriptedReader) count() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.calls
+}
+
 func (r *scriptedReader) read(conn net.Conn) (uint32, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -99,7 +105,9 @@ var _ = ginkgo.Describe("Task050PeerOwnership", ginkgo.Label("integration"), fun
 		reader := &scriptedReader{script: []func(net.Conn) (uint32, error){
 			func(net.Conn) (uint32, error) { return uint32(os.Getuid()) + 1, nil },
 			nil,
-			func(net.Conn) (uint32, error) { return 0, errors.New("credential unreadable") },
+			// The reader fails but reports the controller's own UID, so only the
+			// error refuses this peer (D-CO-57, EE050C-01).
+			func(net.Conn) (uint32, error) { return uint32(os.Getuid()), errors.New("credential unreadable") },
 		}}
 		reader.script[1] = platform.PeerCredentialReader()
 		done := make(chan error, 1)
@@ -144,6 +152,36 @@ var _ = ginkgo.Describe("Task050PeerOwnership", ginkgo.Label("integration"), fun
 		gomega.Expect(describe.PeerCheck).To(gomega.Equal("path-permissions"))
 		gomega.Expect(server.Close()).To(gomega.Succeed())
 		gomega.Expect(<-done).To(gomega.MatchError(http.ErrServerClosed))
+	})
+
+	ginkgo.It("installs the peer check in RunWithOptions: a foreign-UID peer is closed before any byte (D-CO-57)", func() {
+		root := peerRoot()
+		reader := &scriptedReader{script: []func(net.Conn) (uint32, error){
+			func(net.Conn) (uint32, error) { return uint32(os.Getuid()) + 1, nil },
+		}}
+		previous := peerCredentialReader
+		peerCredentialReader = func() func(net.Conn) (uint32, error) { return reader.read }
+		ginkgo.DeferCleanup(func() { peerCredentialReader = previous })
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		done := make(chan error, 1)
+		go func() { done <- RunWithOptions(ctx, root, Options{HostMACOSGuestLimit: 1, GlobalLimit: 1}) }()
+		gomega.Eventually(func() error { _, err := os.Stat(root.SocketPath); return err }, 10*time.Second, 10*time.Millisecond).Should(gomega.Succeed())
+		conn, err := net.Dial("unix", root.SocketPath)
+		gomega.Expect(err).NotTo(gomega.HaveOccurred())
+		defer conn.Close()
+		// An unwrapped server would hold the connection open waiting for a request.
+		gomega.Expect(conn.SetReadDeadline(time.Now().Add(3 * time.Second))).To(gomega.Succeed())
+		var one [1]byte
+		n, err := conn.Read(one[:])
+		gomega.Expect(n).To(gomega.BeZero())
+		gomega.Expect(err).To(gomega.MatchError(io.EOF))
+		gomega.Expect(reader.count()).To(gomega.Equal(1))
+		c := unixHTTPClient(root.SocketPath)
+		gomega.Expect(profileGet(c, "/v1/hello").status).To(gomega.Equal(200))
+		gomega.Expect(reader.count()).To(gomega.Equal(2))
+		cancel()
+		gomega.Eventually(done, 10*time.Second).Should(gomega.Receive(gomega.BeNil()))
 	})
 
 	ginkgo.It("serves hello and describe over the real darwin wrapper in RunWithOptions and stops cleanly", func() {

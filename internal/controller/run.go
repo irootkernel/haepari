@@ -35,6 +35,10 @@ type Options struct {
 	ConfigExplicit      bool
 }
 
+// peerCredentialReader supplies the peer-UID reader that RunWithOptions installs
+// on the control socket. Tests replace it to observe the installed check.
+var peerCredentialReader = platform.PeerCredentialReader
+
 func Run(ctx context.Context, root state.Root) error {
 	return RunWithOptions(ctx, root, Options{HostMACOSGuestLimit: 1, GlobalLimit: 1})
 }
@@ -165,7 +169,7 @@ func RunWithOptions(ctx context.Context, root state.Root, options Options) error
 	runtime.startWorker(func() { runtime.schedule(workerCtx) })
 	runtime.startWorker(func() { runtime.reconcilePeriodically(workerCtx) })
 	runtime.startWorker(func() { runtime.scheduleLocks(workerCtx) })
-	err = server.Serve(servingListener(listener, uint32(os.Getuid()), platform.PeerCredentialReader()))
+	err = server.Serve(servingListener(listener, uint32(os.Getuid()), peerCredentialReader()))
 	if ctx.Err() != nil || errors.Is(err, http.ErrServerClosed) || errors.Is(err, net.ErrClosed) {
 		return nil
 	}

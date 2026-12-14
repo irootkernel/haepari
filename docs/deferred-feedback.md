@@ -82,6 +82,14 @@ This document owns small follow-up checks intentionally postponed from current w
 - **Re-entry condition:** Before relying on a no-storm bound during a backward clock step, or when a consumer reports repeated advances from one reconciling Job, consider recording the diagnostic once per recorded phase time instead of once per pass.
 - **Verification if selected:** With an isolated fixture whose recorded phase time is ahead of the clock, expect one `clock_discontinuity` event for that time, an unchanged marker on later passes, and the existing blocked recovery and Job identity.
 
+## DF-015: Installed-service and package-relocation legs not run for v0.1.2
+
+- **Disposition:** Release-QA gap outside the v0.1.2 Epic scope, recorded by TASK-051. The v0.1.2 package was qualified through `release_package.py --standalone-only` and the foreground-controller drivers `compat_package.py` and `observer_package.py`; the full installed-service mode was not run.
+- **Owner:** Haepari maintainer, with the v0.1.2 release QA.
+- **Reason:** The full mode installs a test LaunchAgent and drives launchd TERM/KILL reattachment, and only that mode runs `relocation_package.py`. TASK-051's qualification authority excluded any LaunchAgent change, so neither leg ran, and package-level relocation with context refs is not observed. Source-level relocation preservation of `managed_context_refs` remains covered by TASK-047's integration tests.
+- **Re-entry condition:** Before v0.1.2 publication, release QA runs `release_package.py` in full mode, including `relocation_package.py`, on the exact release candidate under release authority.
+- **Verification if selected:** The full mode exits 0 with its scoped-HOME audit clean and the relocation fixture passing, including a Job and a lock request that carry context refs.
+
 Master approved the original TASK-016 deferrals on 2026-10-05. On 2026-10-12, Design Revision 3.5 removed DF-001–003 from TASK-027 obligations and kept DF-004 optional under [ADR-0020](architecture-decision-records/0020-local-development-scope.md). All four are unobserved optional hardening, not passing evidence or v0.1.0 blockers. Their historical TASK-016 acceptance and uncertainty are unchanged.
 
 ## DF-001: Real DHCP lease-expiry rejection

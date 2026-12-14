@@ -68,9 +68,11 @@ env -i PATH=/usr/bin:/bin HOME="$PWD/home" ./haepari help --json
 ```
 
 `version` reports the stamped release version, platform, VCS identity, and the
-executable SHA-256. `capabilities` reports the frozen protocol capability set
+executable SHA-256. `capabilities` reports the protocol capability set
 (`managed-execution/v1`, `durable-observation/v1`, `advisory-lock/v1`,
-`managed-recovery/v1`, `artifact-delivery/v1`, `evidence-retention/v1`), the
+`managed-recovery/v1`, `artifact-delivery/v1`, `evidence-retention/v1`,
+`job-evidence-recovery/v1`, `persistent-guest-identity/v1`, `attribution/v1`,
+`observer-reads/v1`, `controller-observation/v1`, `observer-profile/v1`), the
 compiled bootstrap backend, and `qualified_backends` separately. Compiled
 support is not live readiness: `qualified_backends` stays empty until real
 backend qualification is recorded as a separate, digest-bound fact. Consumers
@@ -164,6 +166,36 @@ A nested invocation receiving `HAEPARI_LOCK_GRANT` validates the inherited
 grant read-only and uses it; it never renews, releases, or cancels the
 parent's grant. Locks grant no execution permit and count toward no managed
 capacity.
+
+### Attribution and observer reads
+
+Check `capabilities` before using these v0.1.2 additions; an older controller
+refuses them with `UNSUPPORTED` after hello and sends no request.
+
+```sh
+./haepari submit --spec local-job.json --request-key saved-key --context-ref aq:git:repo:<sha256> --json
+./haepari jobs list --active --attribution --json
+./haepari inspect <job-id> --attribution --json
+./haepari locks list --active --attribution --json
+./haepari changes wait --after none --timeout 25s --json
+```
+
+- `--context-ref` (at most 16, each at most 256 bytes) records advisory
+  attribution on `submit`, `run` and `lock acquire`. The first recorded value
+  wins; a replay with different refs returns the original receipt.
+- Only the short-lived CLI reads `AQUARIUM_CONTEXT` (`{"v":1,"refs":[...]}`,
+  at most 4,096 bytes). It appends those refs after explicit ones and writes at
+  most one stderr line when it drops or ignores anything. The controller,
+  runner and workloads never read it, and it never enters a Job spec.
+- `changes wait` is a wake-up signal: keep one wait in flight and re-read
+  the lists after it returns; it is not a status poll.
+- `GET /aquarium/v1/describe` and `/aquarium/v1/operations` publish the
+  read-only observer profile to same-user callers. See the
+  [observer contract](https://github.com/irootkernel/haepari/blob/main/docs/contracts/observer.md).
+- The first v0.1.2 controller start upgrades the state store to schema 14.
+  The upgrade is one-way: v0.1.1 refuses the upgraded home and there is no
+  automatic downgrade. Keep a backup before upgrading; see
+  [operations](https://github.com/irootkernel/haepari/blob/main/docs/operations.md).
 
 ### Operating boundaries
 

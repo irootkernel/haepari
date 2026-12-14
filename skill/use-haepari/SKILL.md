@@ -16,7 +16,7 @@ Haepari runs one durable per-user controller behind a private Unix socket. The `
    haepari capabilities --json
    ```
 
-   `capabilities` lists frozen protocol capabilities (`managed-execution/v1`, `durable-observation/v1`, `advisory-lock/v1`, `managed-recovery/v1`, `artifact-delivery/v1`, `evidence-retention/v1`), the compiled bootstrap backend, and — separately — backends qualified for live use. Compiled support is not live readiness; `qualified_backends` is empty until real qualification is recorded.
+   `capabilities` lists protocol capabilities (`managed-execution/v1`, `durable-observation/v1`, `advisory-lock/v1`, `managed-recovery/v1`, `artifact-delivery/v1`, `evidence-retention/v1`, `job-evidence-recovery/v1`, `persistent-guest-identity/v1`, `attribution/v1`, `observer-reads/v1`, `controller-observation/v1`, `observer-profile/v1`), the compiled bootstrap backend, and — separately — backends qualified for live use. Use an optional command only after its capability appears. Compiled support is not live readiness; `qualified_backends` is empty until real qualification is recorded.
 
 2. Confirm the controller is reachable (`HAEPARI_HOME` selects the installation): `haepari resources list --json`. A connection failure is a prerequisite gap; do not start a second controller against the same root.
 
@@ -41,6 +41,21 @@ The operator prepares and powers the VM. Haepari uses an already-running registe
 - Job observation exit codes are the contract: 0 PASS (or command OK), 1 FAIL, 3 INCOMPLETE, 4 CANCELLED, 5 wait timeout, 2 invalid/conflict/`RESULT_UNAVAILABLE`, 6 uncertain storage/transport. On any failure, read the envelope `error.code` and its `retry` classification (`none`, `retry_same_key`, `reconcile`) — exit 6 alone does not tell you which condition applied.
 - Report results exactly as returned. Never synthesize PASS, rerun uncertain work, or treat a missing result as failure. A known admission whose retained result is unavailable (`RESULT_UNAVAILABLE`) is recovered by the same request key, not a new submission.
 - `logs` uses byte offsets and a file identity; resume a reported gap from its stated offset/identity.
+
+## Attribution (`attribution/v1`)
+
+- Refs are advisory hints, never authority. Each matches `aq:<kind>:<namespace>:<value>` and is at most 256 bytes; send at most 16.
+- `--context-ref <ref>` (repeatable) on `submit`, `run` and `lock acquire` records the ref with the admission. Use it only when the record is required and you accept exit 2 with no stdout envelope: an older CLI rejects the flag as a usage error, and a newer CLI on an older controller writes a stderr `UNSUPPORTED` issue.
+- `AQUARIUM_CONTEXT` (`{"v":1,"refs":[...]}`, at most 4,096 bytes) is read only by the short-lived CLI. Its refs follow explicit ones; invalid values or elements are ignored or dropped with at most one stderr line, and the request proceeds. Never put it in a Job spec environment: that changes the submitted digest. The controller, runner and workloads never read it.
+- The first recorded refs win. A replay with different, missing or reordered refs returns the original receipt unchanged.
+- **Project ref.** `aq:git:repo:<sha256>` is the lowercase hex SHA-256 of the canonical absolute path printed by `git rev-parse --path-format=absolute --git-common-dir`, canonicalized with libc `realpath(3)`. In Python use `ctypes`: `libc = ctypes.CDLL(None, use_errno=True)`, `libc.realpath.restype = ctypes.c_char_p`, `buf = ctypes.create_string_buffer(1024)`, `libc.realpath(os.fsencode(path), buf)`; Node `fs.realpathSync.native` is equivalent. Do not use `os.path.realpath`, Go `filepath.EvalSymlinks`, Node `fs.realpathSync` or `pwd -P`. `aq:git:worktree:<sha256>` is optional. No worktree, an absent or failing `git` (bound it, e.g. 5 s) or a failed `realpath` means the ref is unknown: omit it and submit anyway.
+
+## Observer reads, change marker and profile
+
+- `jobs list --active`, `jobs list --attribution`, `inspect <job-id> --attribution` and `locks list --active --attribution` need `observer-reads/v1`; send these opt-ins only after seeing it. `--active` excludes `--state`. An absent `context_refs` or `suite` means unknown, never an empty project.
+- `changes wait [--after none|<epoch>:<generation>] [--timeout <=60s] --json` needs `controller-observation/v1`. It is a wake-up signal only: keep one wait in flight, re-read the lists after it returns, and never poll status in a loop. Start with `--after none`, and after a fault use `none` again; a new epoch means a full re-read. It is allowed under `HAEPARI_PARENT_CONTEXT`.
+- `observer-profile/v1`: `GET /aquarium/v1/describe` and `/aquarium/v1/operations` serve same-user callers only. On darwin the controller closes a connection from a different UID, including `sudo`, before reading it; a refused CLI sees a transport failure.
+- Upgrade: the first v0.1.2 controller start moves the store to schema 14. It is one-way; v0.1.1 refuses the upgraded home.
 
 ## Cancel and recover
 

@@ -40,7 +40,7 @@ func main() {
 
 func run(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
-		fmt.Fprintln(stderr, "usage: haepari help --json | version --json | capabilities --json | doctor --resource <id> --json | doctor --projection --section queue|retention --json | daemon run | service plan/install/uninstall | runner start/inspect/watch/cancel --request <absolute-request.json> | resource register/inspect/pause/resume/update/remove/recover | job recover | lock acquire/wait/renew/keepalive/release/cancel | locks list | resources list | jobs list | manual complete <job-id> --input <json> --expected-revision <n> --json | submit | run | inspect | wait | events | logs | cancel | export | purge")
+		fmt.Fprintln(stderr, "usage: haepari help --json | version --json | capabilities --json | doctor --resource <id> --json | doctor --projection --section queue|retention --json | daemon run | service plan/install/uninstall | runner start/inspect/watch/cancel --request <absolute-request.json> | resource register/inspect/pause/resume/update/remove/recover | job recover | lock acquire/wait/renew/keepalive/release/cancel | locks list | resources list | jobs list | manual complete <job-id> --input <json> --expected-revision <n> --json | submit | run | inspect | wait | changes wait | events | logs | cancel | export | purge")
 		return 2
 	}
 	switch args[0] {

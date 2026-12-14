@@ -210,6 +210,20 @@ Machine error codes and their exits are listed under [JSON envelopes and exit co
 
 Machine-readable help is frozen at F1. The TASK-025 release-service surface adds exactly one append-only synopsis entry (`service plan --release`); existing `haepari.help/v1` structure and entries are unchanged. That addition and the separate `haepari.release-service-plan/v1` schema decision (release services were outside F1's frozen scope) are recorded in the [TASK-025 packaging record](../records/TASK-025-release-packaging.md), following the TASK-023 recorded-delta precedent for synopsis additions. TASK-042 appends `haepari.release-service-plan/v1` and `haepari.release-service-plan/v2` to the supported-schema list, preserving its earlier entries and all command synopses. New release plans select v2; saved non-default v1 plans are not upgraded. This is the recorded append-only F1 help delta for default-home support.
 
+v0.1.2 (TASK-051) appends these seven rows, each once and right after the existing row of the same command, with `changes wait` after `wait`. The 45 v0.1.1 rows stay byte-identical, and `haepari.help/v1` `Schemas` is unchanged:
+
+```text
+{"submit", "submit --spec <json> --request-key <key> --context-ref <ref> [--context-ref <ref>]... --json; at most 16 refs; requires attribution/v1"}
+{"run", "run --spec <json> --request-key <key> --context-ref <ref> [--context-ref <ref>]... [--json]; at most 16 refs; requires attribution/v1"}
+{"lock acquire", "lock acquire <resource-id> --request-key <key> --holder <label> --context-ref <ref> [--context-ref <ref>]... [--queue-seconds <n>] [--wait] [--timeout <duration>] --json; at most 16 refs; requires attribution/v1"}
+{"jobs list", "jobs list [--resource <id>] [--active] [--attribution] [--cursor <cursor>] [--limit <1-100>] --json; --active excludes --state; --active/--attribution require observer-reads/v1"}
+{"inspect", "inspect <job-id> --attribution --json; --attribution requires observer-reads/v1"}
+{"locks list", "locks list [--lock <resource-id>] [--active] [--attribution] [--cursor <cursor>] [--limit <1-100>] --json; --active/--attribution require observer-reads/v1"}
+{"changes wait", "changes wait [--after none|<epoch>:<generation>] [--timeout <duration up to 60s>] --json; requires controller-observation/v1"}
+```
+
+The [F1 record](../records/TASK-012-managed-core-freeze.md#epic-011-approved-f1-delta) lists these as additive deltas, together with the peer refusal of different-UID callers.
+
 `haepari export <job-id> --to <absolute-directory> [--json]` writes verified retained evidence to a fresh explicit destination. Its success receipt identifies Job, destination and file count. `haepari purge <job-id> --expected-revision <n> --json` returns `haepari.purge-receipt/v1` with original admission and `complete`; repeat the saved revision after an interrupted deletion. Inspect the current Job receipt before the first purge. No implicit overwrite, export location or expiry is selected. See [delivery and retention](artifact-and-profile.md#implemented-delivery-and-retention-task-012).
 
 Unix routes `GET /v1/jobs/<id>/artifacts` and `POST /v1/jobs/<id>/purge` expose the same contract. Manifest GET has no query parameters. Page GET requires `path`, `after`, `sha256`, `size` and `page_token`, each once; unknown, malformed, duplicated or out-of-bound parameters reject. The page size is at most 64 KiB and offsets are exact bytes. JSON data is base64, without interpreting file contents.
@@ -269,7 +283,7 @@ TASK-047 implements `attribution/v1` under the [observer contract](observer.md#a
 - `submit` and `run` take a repeatable `--context-ref <ref>`. More than 16 occurrences or an invalid value is a usage error, exit 2, before connecting; the message names the position, not the value. Duplicates are removed, keeping the first. The CLI also reads `AQUARIUM_CONTEXT` under the [ambient rules](observer.md#ambient-context) and sends explicit refs first, then ambient refs, at most 16 in all. A set-but-empty `AQUARIUM_CONTEXT` is invalid and diagnosed, unlike the `HAEPARI_*` variables, where empty means unset. The controller, runner and workloads never read the variable.
 - When hello lacks `attribution/v1`, explicit refs fail after hello with the stderr issue `UNSUPPORTED: The selected controller did not advertise attribution/v1.`, exit 2 and no operation request. Ambient-only refs are omitted, and the request proceeds unchanged.
 - At most one stderr line beginning `haepari: AQUARIUM_CONTEXT` is written, immediately before the create request, when the ambient value was ignored, refs were dropped or ambient refs were omitted. It is written with `--json` too and never echoes the value or a ref. An invocation that ends earlier writes only its own error. Stdout, envelopes and exits are unchanged.
-- Without refs and without the variable, request bodies, responses and exits are byte-identical to v0.1.1. Machine-readable help is unchanged until TASK-051 appends the rows selected below.
+- Without refs and without the variable, request bodies, responses and exits are byte-identical to v0.1.1. Machine-readable help lists the `--context-ref` forms of `submit`, `run` and `lock acquire` ([machine-readable help](#implemented-artifact-retention-and-help-surface-task-012)).
 
 ## Observer reads (TASK-048)
 
@@ -279,7 +293,7 @@ TASK-048 implements `observer-reads/v1` under the [observer contract](observer.m
 - `active=1` keeps every Job whose state is not `finished`, in admission order, and combines with `resource`. Queue positions are unchanged. The cursor binds `active` but not `attribution`; legacy cursors keep their bytes.
 - `attribution=1` adds `suite`, omitted when the stored spec has none, and `context_refs`, omitted when none were recorded and never `[]`, beside `receipt` in each list entry and in inspect `data`. Both come from the preserved admission and survive purge. The Job page byte budget counts the projected entry, so an attributed page can end earlier with `more: true`. A stored suite or refs value that no longer decodes returns `STORAGE_UNAVAILABLE` with retry `reconcile` for the opted-in read only.
 - `jobs list --active` and `--attribution`, and `inspect <job-id> --attribution`, require `observer-reads/v1`. Without it they fail after hello with the stderr issue `UNSUPPORTED: The selected controller did not advertise observer-reads/v1.`, exit 2 and no operation request. `--active` with a non-empty `--state` is a usage error before connecting.
-- Without the new keys and flags, requests, responses and exits are byte-identical to v0.1.1. A page after `more: true` may be empty when the remaining current entries ended between requests. Machine-readable help is unchanged until TASK-051 appends the rows selected below.
+- Without the new keys and flags, requests, responses and exits are byte-identical to v0.1.1. A page after `more: true` may be empty when the remaining current entries ended between requests. Machine-readable help lists the opt-in forms of `jobs list`, `inspect` and `locks list` ([machine-readable help](#implemented-artifact-retention-and-help-surface-task-012)).
 
 ## Change marker (TASK-049)
 
@@ -288,7 +302,7 @@ TASK-049 implements `controller-observation/v1` under the [observer contract](ob
 - `GET /v1/changes/wait` takes `after`, which is `none` or `<epoch>:<generation>`, and an optional `timeout` from 0 to 60 seconds, default 25 seconds. It returns envelope operation `changes.wait` with `data` `{"epoch":…,"generation":…}`. A timeout returns 200 with the unchanged marker, never `WAIT_TIMEOUT`. Any other key, a repeated key or an invalid value returns `INVALID_REQUEST`. The route opens no database transaction and reads no parent-context or grant header, so nested callers may use it.
 - `haepari changes wait [--after none|<epoch>:<generation>] [--timeout <duration up to 60s>] --json` requires `controller-observation/v1`. Without it, the command fails after hello with the stderr issue `UNSUPPORTED: The selected controller did not advertise controller-observation/v1.`, exit 2 and no operation request. A usage error exits 2 before connecting.
 - `changes wait` exits 0 for any marker, including an unchanged one; 2 for a usage error, `INVALID_REQUEST` or `UNSUPPORTED`; and 6 for storage or transport failure, for a reply whose marker data is invalid (with empty stdout) and for SIGINT or SIGTERM cancellation. The client bounds the request at its timeout plus 5 seconds.
-- Existing commands, routes, responses and exits are unchanged. Machine-readable help is unchanged until TASK-051 appends the row selected below.
+- Existing commands, routes, responses and exits are unchanged. Machine-readable help lists `changes wait` ([machine-readable help](#implemented-artifact-retention-and-help-surface-task-012)).
 
 ## Observer profile (TASK-050)
 
@@ -297,20 +311,4 @@ TASK-050 implements `observer-profile/v1` under the [observer contract](observer
 - `GET /aquarium/v1/describe` and `GET /aquarium/v1/operations` are served bare, without the envelope, and require all three protocol headers like every other route except hello. They read no durable state. The operation manifest and the JSON Schema contract are embedded bytes whose digests [observer.md](observer.md#describe-contract-and-digests) pins, and the release archive ships them under `observer/`.
 - On darwin, the controller refuses a control-socket connection whose peer UID differs from its own, including root callers through `sudo`, by closing it before reading any byte. There is no envelope and no exit change; a refused CLI sees a transport failure. Other platforms report `path-permissions` and keep the file-mode checks.
 - Requests that carry an Aquarium client-context header add one bounded line to the private `client-audit.jsonl` under the root ([client-header audit](observer.md#client-header-audit)). The headers are advisory: they never change a request, a response or an exit.
-- No CLI command or flag is added; the CLI and machine-readable help are unchanged. Without the new routes and headers, requests, responses and exits are byte-identical to v0.1.1, apart from the peer refusal.
-
-## Machine-readable help additions (v0.1.2; appended by TASK-051)
-
-Machine-readable help gains these rows, appended once by TASK-051 after the existing row of the same command; existing rows stay byte-identical and `haepari.help/v1` `Schemas` is unchanged:
-
-```text
-{"submit", "submit --spec <json> --request-key <key> --context-ref <ref> [--context-ref <ref>]... --json; at most 16 refs; requires attribution/v1"}
-{"run", "run --spec <json> --request-key <key> --context-ref <ref> [--context-ref <ref>]... [--json]; at most 16 refs; requires attribution/v1"}
-{"lock acquire", "lock acquire <resource-id> --request-key <key> --holder <label> --context-ref <ref> [--context-ref <ref>]... [--queue-seconds <n>] [--wait] [--timeout <duration>] --json; at most 16 refs; requires attribution/v1"}
-{"jobs list", "jobs list [--resource <id>] [--active] [--attribution] [--cursor <cursor>] [--limit <1-100>] --json; --active excludes --state; --active/--attribution require observer-reads/v1"}
-{"inspect", "inspect <job-id> --attribution --json; --attribution requires observer-reads/v1"}
-{"locks list", "locks list [--lock <resource-id>] [--active] [--attribution] [--cursor <cursor>] [--limit <1-100>] --json; --active/--attribution require observer-reads/v1"}
-{"changes wait", "changes wait [--after none|<epoch>:<generation>] [--timeout <duration up to 60s>] --json; requires controller-observation/v1"}
-```
-
-The [F1 record](../records/TASK-012-managed-core-freeze.md#epic-011-approved-f1-delta) lists these as additive deltas, together with the peer refusal of different-UID callers.
+- TASK-050 adds no CLI command or flag and leaves machine-readable help unchanged; TASK-051 later appends the rows recorded in the [help surface](#implemented-artifact-retention-and-help-surface-task-012). Without the new routes and headers, requests, responses and exits are byte-identical to v0.1.1, apart from the peer refusal.

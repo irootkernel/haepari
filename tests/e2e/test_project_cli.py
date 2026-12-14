@@ -1,5 +1,6 @@
 """The reference Make caller against an isolated public local controller."""
 
+import hashlib
 import json
 import fcntl
 import os
@@ -25,6 +26,16 @@ SOURCE = Path(__file__).resolve().parents[2] / "examples/project-test"
 def python_script_header():
     # Quote the runtime through a shell/Python polyglot, including spaces.
     return "#!/bin/sh\n'''exec' " + shlex.quote(sys.executable) + " \"$0\" \"$@\"\n' '''\n"
+
+
+SCRUBBED = ("AQUARIUM_CONTEXT", "HAEPARI_LOCK_GRANT", "HAEPARI_PARENT_CONTEXT")
+
+
+def inherited_env(**extra):
+    """The test runner's environment without Aquarium or Haepari caller context, plus extra."""
+    env = {key: value for key, value in os.environ.items() if key not in SCRUBBED}
+    env.update(extra)
+    return env
 
 
 def caller_toolchain_env(env):
@@ -498,15 +509,15 @@ sys.stdout.write(os.environ["HAEPARI_TEST_ENVELOPE"])
                  dict(ready, gaps=[None]), dict(ready, gaps=[{"message": 1}])):
         envelopes.append(json.dumps({"schema": "haepari.envelope/v1", "ok": True, "data": data}))
     for index, envelope in enumerate(envelopes):
-        env = dict(os.environ, HAEPARI_TEST_ENVELOPE=envelope)
+        env = inherited_env(HAEPARI_TEST_ENVELOPE=envelope)
         result = host(project_root, env, project_root / f"bad-peer-{index}", binary=stub)
         assert result.returncode == 2 and "Traceback" not in result.stderr
         assert '"kind": "aggregate"' not in result.stdout
         assert not (project_root / f"bad-peer-{index}" / "run.json").exists()
-    result = host(project_root, dict(os.environ, HAEPARI_TEST_SIGNAL="1", HAEPARI_TEST_ENVELOPE=""),
+    result = host(project_root, inherited_env(HAEPARI_TEST_SIGNAL="1", HAEPARI_TEST_ENVELOPE=""),
                   project_root / "interrupted", binary=stub)
     assert result.returncode == 2 and "original run directory, spec and key" in result.stderr
-    result = host(project_root, os.environ.copy(), project_root / "missing-binary", binary=project_root / "absent")
+    result = host(project_root, inherited_env(), project_root / "missing-binary", binary=project_root / "absent")
     assert result.returncode == 2 and "compatible Haepari CLI" in result.stderr
 
 
@@ -550,7 +561,7 @@ def test_reference_project_selected_input_guards_and_malformed_guest_context(pro
                     json.dumps([{"job_id": "../invalid", "lease_generation": 1, "nonce": "a" * 64}]),
                     json.dumps([{"job_id": "valid", "lease_generation": 1, "nonce": "invalid"}])):
         result = subprocess.run(["make", "test-vm-guest"], cwd=project, text=True, capture_output=True,
-                                env=dict(os.environ, HAEPARI_PARENT_CONTEXT=context))
+                                env=inherited_env(HAEPARI_PARENT_CONTEXT=context))
         assert result.returncode != 0 and "managed runner Job/lease context" in result.stderr
         assert not (project / "results").exists()
 
@@ -659,3 +670,23 @@ def test_reference_project_refuses_selected_input_changed_during_read(project_ro
         start.set()
         thread.join(timeout=2)
     assert not thread.is_alive() and selected.read_bytes() == b"changed during capture\n"
+
+
+def test_reference_project_records_its_git_project_ref(project_root):
+    """New CLI and new controller: make test-vm records the project's Git ref (V79 W3 shape)."""
+    project = project_root / "project"
+    subprocess.run(["/usr/bin/git", "init", "--template=", "-q", str(project)], check=True, timeout=30,
+                   env={"PATH": "/usr/bin:/bin", "HOME": str(project_root), "LANG": "C"})
+    expected = "aq:git:repo:" + hashlib.sha256(os.fsencode(project / ".git")).hexdigest()
+    with _controller() as (parent, env, owned, _):
+        register(parent, env)
+        run = project_root / "attributed"
+        result = subprocess.run(["make", "test-vm", "HAEPARI=" + str(BINARY), "RESOURCE=project-local", "RUN_DIR=" + str(run)],
+                                cwd=project, env=caller_toolchain_env(env), text=True, capture_output=True, timeout=40)
+        assert result.returncode == 0, (result.stdout, result.stderr)
+        # Neither the wrapper nor the CLI dropped or ignored anything.
+        assert "AQUARIUM_CONTEXT" not in result.stderr, result.stderr
+        job_id = jobs(run, owned)["jobs"][0]["job_id"]
+        data = _response(_run(BINARY, env, "inspect", job_id, "--attribution", "--json"))["data"]
+        assert data["context_refs"] == [expected] and data["suite"] == "regression"
+        assert b"AQUARIUM_CONTEXT" not in (run / "spec-0.json").read_bytes()

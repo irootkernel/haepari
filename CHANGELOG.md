@@ -12,6 +12,7 @@
 ### Changed
 
 - Refuse control-socket connections from a different user on macOS, including root callers through `sudo` that file permissions previously admitted, as the architecture's peer-ownership requirement specifies.
+- The reference project wrapper passes its Git project ref to Haepari through `AQUARIUM_CONTEXT` on its `submit` child only; an unknown ref never blocks submission. Machine-readable help lists the observer flags and `haepari changes wait`.
 
 ## v0.1.1 - 2026-11-18
 

@@ -39,8 +39,8 @@
   "files": [
     {
       "path": "README.md",
-      "bytes": 22631,
-      "sha256": "ef5d329a11e4b0f612d3648cd62edc6a31c9ad02523216e8a8b7cbbccde5b2e9"
+      "bytes": 22793,
+      "sha256": "2b41f126872e77ba59f15d07abafe14737d4309a8013e6dd887f4c5da1036cc1"
     },
     {
       "path": "REVISION-NOTES.md",
@@ -184,8 +184,8 @@
     },
     {
       "path": "architecture-decision-records/0024-observer-contract.md",
-      "bytes": 6983,
-      "sha256": "03f61732b5cd390c58e91ec0c32b91236ced0866c18eaef825c6f3efb48b33ae"
+      "bytes": 7138,
+      "sha256": "af3af2c9aa03574c4649533668d2ac6865b62949b41e6cf1ce26ccf2afc0d698"
     },
     {
       "path": "architecture-decision-records/README.md",
@@ -200,7 +200,7 @@
     {
       "path": "checks.json",
       "bytes": 2147,
-      "sha256": "5eed584024e3fdbe5e27b510ae0bc57759e8ccf8536895f97b756355df8ea9ba"
+      "sha256": "72920287510ccb4608d938310346e1e0eb85753e2429d2ceafe33dfed11b5ff1"
     },
     {
       "path": "contracts/artifact-and-profile.md",
@@ -209,8 +209,8 @@
     },
     {
       "path": "contracts/cli-and-jobs.md",
-      "bytes": 70970,
-      "sha256": "e8c69ef8cbe84cb3db761c9ac6ecfd5fe96d574149484dc5d0e28f37c030eed1"
+      "bytes": 71296,
+      "sha256": "002c150fdbffcaf6169bf4fab1eaf3a83953d3e12f0713fd286039d360c2cd4e"
     },
     {
       "path": "contracts/configuration.md",
@@ -239,8 +239,8 @@
     },
     {
       "path": "contracts/observer.md",
-      "bytes": 53564,
-      "sha256": "4ac93cb131050f0d451e053d21dd053e8d510dc8b6f7bb4b8f03615a849e7526"
+      "bytes": 54213,
+      "sha256": "54034ab7cd8527834c23909bed8537485021189a14f8f5af4278d1657f3abc55"
     },
     {
       "path": "contracts/resource-and-runner.md",
@@ -249,8 +249,8 @@
     },
     {
       "path": "deferred-feedback.md",
-      "bytes": 21308,
-      "sha256": "0ad5dc80a81aff4033a898977e483cf04feb3fc0acde2bb50d642e0b1d0a2a1a"
+      "bytes": 22534,
+      "sha256": "8e78df149dc3be7fbe0149abf892f5a44da4d6062ee1d14b222ce66762c8a2fa"
     },
     {
       "path": "examples/Makefile.example",
@@ -359,13 +359,13 @@
     },
     {
       "path": "operations.md",
-      "bytes": 67563,
-      "sha256": "01fa9e8d0d03a68c6ebce90cf613f7c0f2c2bf65e56b1e74edfacc42a2c7bc9b"
+      "bytes": 68197,
+      "sha256": "096c8e32cc16ed7d654805bfc42e7185a5f49924720e5bf915cbef64a00add9a"
     },
     {
       "path": "package-validation.md",
       "bytes": 10207,
-      "sha256": "8b861db1706c9218e10ab325ad94165d377bcf1ae5c9c06d8961b98907828ec7"
+      "sha256": "b67d4255716bdefb63914f8362d5ba2ee93d7e2fe89b461ec7299b0c4fa03b81"
     },
     {
       "path": "records/TASK-004-macos-supervision.md",

@@ -264,3 +264,30 @@ private runtime evidence stays private.
 ## Relocation boundary
 
 TASK-043 adds isolated source-level relocation fixtures described in [TESTING.md](../../TESTING.md#offline-relocation-source-checks). They preserve local, fake-native guest and synthetic manual histories and exercise process interruption, committed WAL and refusal paths without host-service or VM effects. TASK-044 enrolls the relocation unit suite in the common gate. The explicit `release_package.py` check also runs `relocation_package.py` against the extracted binary: native local PASS/FAIL/positive-absence INCOMPLETE and synthetic manual histories survive a stopped move/reverse, restored-root public reads/export/replay, then a fresh predecessor-bound forward move. Use `--evidence-root <new-private-dir>` to retain raw command returns independently of disposable state. Source fake-native/supplementary/fault fixtures, package local observations, the required small already-running-VM loop and fresh exact-candidate human observation remain distinct evidence classes. Existing campaign records and Task acceptance are unchanged; a synthetic manual fixture cannot satisfy that human boundary.
+
+## Package compatibility and observer drivers (TASK-051)
+
+`release_package.py` takes one of two exclusive mode flags. `--archive-only` (TASK-050) stops after the archive inventory and the observer-file checks. `--standalone-only` also runs the standalone binary outside the checkout (step 2) and reads the packaged skill digest, then stops: it issues no `service`, `daemon` or `launchctl` command, a guard over the recorded argvs checks that, and the evidence records the installed-service leg as not run. Without a mode flag the driver keeps its full installed-service flow; that flow installs a test LaunchAgent and is not run for v0.1.2 (DF-015). Step 2 checks the twelve capabilities, the seven v0.1.2 machine-help rows (each once, after its v0.1.1 row) and the 45 unchanged v0.1.1 rows. `--version` defaults to `0.1.2`. The offline `test_release_standalone_mode.py` checks the flag exclusivity, the argv guard and the help-row lists against `cmd/haepari/help.go`; `make test-qualification` collects it.
+
+`compat_package.py` qualifies a v0.1.2 archive against the v0.1.1 package. It extracts each archive outside the checkout, checks its sidecar and runs the packaged `verify_tree.py`, then starts only foreground `daemon run --backend local --root <root>` controllers on owner-private roots under `/private/tmp` with a minimal environment (`PATH=/usr/bin:/bin`, a scoped `HOME`, `LANG=C`, `HAEPARI_HOME=<root>`). It installs no service and touches no VM.
+
+```sh
+tools/toolchain python tests/qualification/compat_package.py \
+  --archive <dist>/haepari-0.1.2-darwin-arm64.tar.gz \
+  --predecessor-archive <dist>/haepari-0.1.1-darwin-arm64.tar.gz \
+  --project-source <exported examples/project-test> \
+  --evidence-root <new private directory> [--legs <comma list>] [--source-identity <text>]
+```
+
+| Leg | What it checks |
+| --- | --- |
+| `m1` | v0.1.1 CLI with a v0.1.2 controller: no-ref and ambient calls succeed with empty stderr and record nothing; old reads of attributed Jobs and lock requests decode; the old CLI refuses `--context-ref` as usage and creates nothing |
+| `m2` | v0.1.2 CLI with a v0.1.1 controller: `--context-ref` exits 2 with the `UNSUPPORTED` line and creates nothing; ambient refs give one stderr line; opt-in reads and `changes wait` are refused; raw-socket refusals and the 404 for Describe |
+| `m3` | v0.1.2 with v0.1.2: `observer_package.run` (refs and first-writer replay, opt-in reads, `changes wait`, the profile routes against the archive's `observer/` files and the observer.md pins, the client audit, the native package smoke and the daemon-environment case) |
+| `r4` | The v0.1.1 closed lock decoders: replies and an unopted mixed page decode strictly; the `--attribution` page does not |
+| `migration` | A v0.1.1 home: a control restart classifies the startup delta; the upgrade to schema 14 keeps identity rows and unopted outputs, invents no refs and replays saved keys unchanged; v0.1.1 then refuses the store without changing it |
+| `wrapper` | The reference project's `AQUARIUM_CONTEXT` carrier (W1-W5) through a recording shim, including `git` absent and case-variant or symlinked paths |
+| `fault` | The pinned real fault mode of `docs/contracts/observer.md` on a disposable root |
+| `capture` | The exact Describe and operations bodies from the fixed root `/private/tmp/t051-k5`, which must not exist beforehand and is deleted afterwards |
+
+`m1`, `m2`, `migration` and `wrapper` need `--predecessor-archive`; `wrapper` also needs `--project-source`. `--legs capture,fault` is the short rerun for a later build of the same source. The `r4` key sets are generated from `cc50d76:internal/managed/locks.go` with `--generate-keysets <file>` and embedded in the driver. Every run writes `drivers.json` (the driver digests), `commands.jsonl` and `evidence.json` under the evidence root; the scratch directory is removed only after every selected leg passes.

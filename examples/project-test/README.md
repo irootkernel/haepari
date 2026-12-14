@@ -38,6 +38,19 @@ replay into a different controller installation. The bundle retains selected
 candidate/test/profile/scenario bytes even when the project's source changes.
 A lost reply or wait timeout keeps the same request key and Job; it never starts
 a replacement. A new run after a known failure requires a new run directory.
+
+The host passes its project ref to Haepari on the `submit` child only. When the
+project is in a Git worktree, it sets `AQUARIUM_CONTEXT` to
+`{"v":1,"refs":["aq:git:repo:<sha256>"]}`, where the digest covers the
+`realpath(3)` of `git rev-parse --path-format=absolute --git-common-dir`. Valid
+refs from an inherited `AQUARIUM_CONTEXT` follow it without duplicates, and the
+exported value keeps the longest prefix within 16 refs and 4,096 bytes; if
+anything is dropped or ignored the host writes exactly one stderr line. No
+worktree, an absent or failing `git` (bounded at 5 seconds) or a failed
+`realpath` makes the ref unknown: the host then leaves any inherited value
+untouched and submits anyway. The ref never enters the Job spec, `doctor` and
+`wait` inherit the caller's environment unchanged, and there is no new Make
+input. Only a controller that advertises `attribution/v1` records the ref.
 Default `.haepari-runs/` directories remain for inspection and are ignored by the example's tracked `.gitignore`. Keep explicitly selected `RUN_DIR` destinations outside version control. A caller-created run directory must be owned by the current user with mode `0700`.
 The saved declared-suite list must match every saved Job entry. Empty, truncated
 or inconsistent run records are refused before another submission or aggregate

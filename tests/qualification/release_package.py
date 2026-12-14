@@ -24,6 +24,12 @@ host toolchain is touched; no whole-host write tracing is claimed.
 ``--archive-only`` stops after step 1, the archive inventory and the
 observer-file checks: it runs no packaged binary, calls no launchctl and
 installs nothing.
+
+``--standalone-only`` (exclusive with ``--archive-only``) runs step 1, step 2
+(the standalone binary outside the checkout, its frozen outputs and the
+machine-help rows) and the step-7 skill digest, then stops. It issues no
+``service``, ``daemon`` or ``launchctl`` command, which a guard over the
+recorded argvs checks, and records the installed-service leg as not run.
 """
 
 import argparse
@@ -53,11 +59,71 @@ COMMAND_ROOT: Path | None = None
 COMMAND_SEQUENCE = 0
 SOURCE_ROOT = Path(__file__).resolve().parents[2]
 OBSERVER_FILES = ("haepari-observer.schema.json", "operations.json")
+COMMAND_ARGVS: list[list[str]] = []
+# The v0.1.1 machine-help command list, in order; v0.1.2 appends HELP_ADDED_V012
+# once each, right after the existing row of the same command (TASK-051).
+HELP_V011 = (
+    ("help", "help --json"),
+    ("version", "version --json"),
+    ("capabilities", "capabilities --json"),
+    ("doctor", "doctor --resource <id> --json"),
+    ("doctor", "doctor --projection --section queue|retention [--resource <id>] [--cursor <cursor>] [--limit <1-20>] --json"),
+    ("daemon run", "daemon run [--backend local] [--root <absolute-private-root>] [--config <private-file>] [--host-macos-guest-limit 1|2] [--global-limit <positive-integer>]"),
+    ("service plan", "service plan --instance <id> --binary <absolute-path> --root <private-root> [--global-limit <positive-integer>] [--host-macos-guest-limit 1|2] --json"),
+    ("service plan --release", "service plan --release --instance <id> --binary <absolute-path> --root <private-root> [--global-limit <positive-integer>] [--host-macos-guest-limit 1|2] --json"),
+    ("service install", "service install --plan-file <json> --json"),
+    ("service uninstall", "service uninstall --plan-file <json> --json"),
+    ("runner start", "runner start --request <absolute-request.json> [--json]"),
+    ("runner inspect", "runner inspect --request <absolute-request.json> [--json]"),
+    ("runner watch", "runner watch --request <absolute-request.json> [--json]"),
+    ("runner cancel", "runner cancel --request <absolute-request.json> [--json]"),
+    ("resource register", "resource register --file <json> --json"),
+    ("resource inspect", "resource inspect <id> --json"),
+    ("resource pause", "resource pause <id> --expected-revision <n> [--expected-config-revision <n> --expected-lease-generation <n>] [--request-key <key>] [--reason <text>] --json"),
+    ("resource resume", "resource resume <id> --expected-revision <n> [--expected-config-revision <n> --expected-lease-generation <n>] [--request-key <key>] --json"),
+    ("resource update", "resource update --file <lock-or-vm-json> --expected-revision <n> [--expected-availability-revision <n> (required for VM)] --json"),
+    ("resource remove", "resource remove <lock-id> --expected-revision <n> --json (idle advisory locks only; local and VM removal unsupported)"),
+    ("resource recover", "resource recover <id> --plan [--action recollect|dispose|attest-guest-stopped|attest-power-stopped] [--job-id <recollect-job-id>] --json | --plan-token <token> --request-key <key> [--evidence-file <json>] --json"),
+    ("job recover", "job recover <id> --plan [--action reconcile|attest-stopped|attest-no-start] --json | --plan-token <token> --request-key <key> [--evidence-file <json>] --json"),
+    ("resources list", "resources list [--cursor <cursor>] [--limit <1-100>] --json"),
+    ("jobs list", "jobs list [--resource <id>] [--state <state>] [--cursor <cursor>] [--limit <1-100>] --json"),
+    ("submit", "submit --spec <json> --request-key <key> --json; omitted active phase budgets come from the accepted configuration"),
+    ("run", "run --spec <json> --request-key <key> [--json]; omitted active phase budgets come from the accepted configuration"),
+    ("inspect", "inspect <job-id> --json"),
+    ("manual complete", "manual complete <job-id> --input <json> --expected-revision <n> --json"),
+    ("wait", "wait <job-id> [--timeout <duration up to 24h>] --json"),
+    ("events", "events <job-id> [--after <cursor>] [--limit <1-1000>] [--follow] --json"),
+    ("logs", "logs <job-id> [--after <offset>] [--identity <id>] [--follow] [--json]"),
+    ("cancel", "cancel <job-id> --expected-revision <n> [--request-key <key>] --json"),
+    ("export", "export <job-id> --to <absolute-directory> [--json]"),
+    ("purge", "purge <job-id> --expected-revision <n> --json"),
+    ("lock acquire", "lock acquire <resource-id> --request-key <key> --holder <label> [--queue-seconds <n>] [--wait] [--timeout <duration>] --json"),
+    ("lock wait", "lock wait <ticket-id> [--timeout <duration>] --json"),
+    ("lock renew", "lock renew <ticket-id> --json"),
+    ("lock keepalive", "lock keepalive <ticket-id> --json"),
+    ("lock release", "lock release <ticket-id> [--force --reason <text>] --json"),
+    ("lock cancel", "lock cancel <ticket-id> [--force --reason <text>] --json"),
+    ("locks list", "locks list [--lock <resource-id>] [--cursor <cursor>] [--limit <1-100>] --json"),
+    ("service relocate plan", "service relocate plan --source-plan <source-service-plan> --target-plan <target-service-plan> --backup-dir <absolute-private-backup-directory> --json"),
+    ("service relocate apply", "service relocate apply --plan-file <relocation-plan> --json"),
+    ("service relocate status", "service relocate status --plan-file <relocation-plan> --json"),
+    ("service relocate rollback", "service relocate rollback --plan-file <relocation-plan> --json"),
+)
+HELP_ADDED_V012 = (
+    ("jobs list", "jobs list [--resource <id>] [--active] [--attribution] [--cursor <cursor>] [--limit <1-100>] --json; --active excludes --state; --active/--attribution require observer-reads/v1"),
+    ("submit", "submit --spec <json> --request-key <key> --context-ref <ref> [--context-ref <ref>]... --json; at most 16 refs; requires attribution/v1"),
+    ("run", "run --spec <json> --request-key <key> --context-ref <ref> [--context-ref <ref>]... [--json]; at most 16 refs; requires attribution/v1"),
+    ("inspect", "inspect <job-id> --attribution --json; --attribution requires observer-reads/v1"),
+    ("changes wait", "changes wait [--after none|<epoch>:<generation>] [--timeout <duration up to 60s>] --json; requires controller-observation/v1"),
+    ("lock acquire", "lock acquire <resource-id> --request-key <key> --holder <label> --context-ref <ref> [--context-ref <ref>]... [--queue-seconds <n>] [--wait] [--timeout <duration>] --json; at most 16 refs; requires attribution/v1"),
+    ("locks list", "locks list [--lock <resource-id>] [--active] [--attribution] [--cursor <cursor>] [--limit <1-100>] --json; --active/--attribution require observer-reads/v1"),
+)
 
 
 def _command(argv, **kwargs):
     """Retain original native command results, including unsuccessful returns."""
     global COMMAND_SEQUENCE
+    COMMAND_ARGVS.append([str(v) for v in argv])
     kwargs.setdefault("capture_output", True)
     kwargs.setdefault("text", True)
     started = time.time()
@@ -80,6 +146,30 @@ def _command(argv, **kwargs):
             "started": started, "returned": time.time(), "returncode": result.returncode,
             "stdout": result.stdout, "stderr": result.stderr}))
     return result
+
+
+def _standalone_guard(argvs: list[list[str]]) -> list[list[str]]:
+    """Return every recorded argv that the standalone mode must never issue."""
+    refused = []
+    for argv in argvs:
+        if not argv:
+            continue
+        program = Path(argv[0]).name
+        if program == "launchctl" or (program == "haepari" and len(argv) > 1 and argv[1] in ("service", "daemon")):
+            refused.append(argv)
+    return refused
+
+
+def _help_mismatches(commands: list[dict]) -> list[str]:
+    """Check the v0.1.2 machine-help rows against the v0.1.1 golden list."""
+    rows = [(entry["name"], entry["usage"]) for entry in commands]
+    issues = []
+    for row in HELP_ADDED_V012:
+        if rows.count(row) != 1:
+            issues.append(f"added row {row[0]!r} appears {rows.count(row)} times")
+    if [row for row in rows if row not in HELP_ADDED_V012] != list(HELP_V011):
+        issues.append("the v0.1.1 rows are not byte-identical and in order")
+    return issues
 
 
 def _digest_bytes(data: bytes) -> str:
@@ -255,10 +345,14 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--archive", type=Path, required=True)
     parser.add_argument("--scenario", default="release-package", help="unique owned observation name")
-    parser.add_argument("--version", default="0.1.1")
-    parser.add_argument("--archive-only", action="store_true",
-                        help="stop after the archive inventory and observer-file checks; "
-                             "run no binary, call no launchctl and install nothing")
+    parser.add_argument("--version", default="0.1.2")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--archive-only", action="store_true",
+                      help="stop after the archive inventory and observer-file checks; "
+                           "run no binary, call no launchctl and install nothing")
+    mode.add_argument("--standalone-only", action="store_true",
+                      help="run the archive checks, the standalone binary outside the checkout and the skill digest; "
+                           "issue no service, daemon or launchctl command and install nothing")
     parser.add_argument("--evidence-root", type=Path,
                         help="new private directory retaining raw command records and final evidence")
     args = parser.parse_args()
@@ -376,6 +470,7 @@ def main() -> None:
         standalone_home = parent / "standalone-home"
         standalone_home.mkdir(mode=0o700)
         minimal = {"PATH": "/usr/bin:/bin", "HOME": str(standalone_home), "LANG": "C"}
+        assert "AQUARIUM_CONTEXT" not in minimal
         version = respond(minimal, "version", "--json")["data"]
         assert version["version"] == args.version, version
         assert version["platform"] == "darwin/arm64" and version["executable_sha256"].startswith("sha256:")
@@ -391,10 +486,28 @@ def main() -> None:
         evidence["frozen_outputs"] = {"version": version, "capabilities": caps, "help": machine_help}
         usages = {entry["name"] + " " + entry["usage"] for entry in machine_help["commands"]}
         assert any(u.startswith("service plan --release ") for u in usages), "release service usage missing from help"
+        assert not _help_mismatches(machine_help["commands"]), _help_mismatches(machine_help["commands"])
         evidence["standalone_binary"] = {"version": version["version"], "executable_sha256": version["executable_sha256"],
                                          "source_revision": version.get("source_revision", ""),
                                          "source_modified": version.get("source_modified", False)}
         evidence["standalone_working_directory"] = str(package)
+        if args.standalone_only:
+            # Step 7's skill digest only reads the packaged file; steps 3-6 and 8 install a service.
+            skill_file = package / "skill/use-haepari/SKILL.md"
+            assert skill_file.is_file()
+            evidence["skill_tree"] = {"files": 1, "sha256": _digest_bytes(skill_file.read_bytes())}
+            refused = _standalone_guard(COMMAND_ARGVS)
+            assert not refused, f"standalone mode issued a service, daemon or launchctl command: {refused}"
+            evidence["standalone_only"] = ("ran steps 1, 2 and the step-7 skill digest; issued no service, daemon or "
+                                           "launchctl command and installed nothing")
+            evidence["installed_service"] = "not-run: D-CO-22 Q2, D-CO-23 (DF-015)"
+            evidence["package"] = {"archive": str(args.archive), "archive_sha256": expected_archive,
+                                   "binary_sha256": _digest_bytes(binary.read_bytes())}
+            if COMMAND_ROOT is not None:
+                (COMMAND_ROOT / "evidence.json").write_text(json.dumps(evidence, indent=2))
+            print(json.dumps({"ok": True, "evidence": evidence}, indent=2))
+            completed = True
+            return
 
         # ---- 3. Baseline bounded filesystem audit (BEFORE install) ---------
         scoped_home = parent / "scoped-home"
@@ -419,6 +532,7 @@ def main() -> None:
         evidence["baseline_real_sentinels"] = baseline_real
         # One scoped child HOME for service plan/install/uninstall and job clients.
         scoped = {"PATH": "/usr/bin:/bin", "HOME": str(scoped_home), "LANG": "C"}
+        assert "AQUARIUM_CONTEXT" not in scoped
 
         # ---- 4. Plan and install the unique release service ----------------
         service_root = parent / "release-state"

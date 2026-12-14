@@ -1,6 +1,6 @@
 # ADR-0024: Read-only observer contract with attribution and change detection
 
-Status: Selected for EPIC-011 TASK-046; TASK-047–052 implement and qualify. TASK-047 implements attribution, TASK-048 the opt-in projections and active filters, TASK-049 the change marker and TASK-050 the observer profile, peer check, client-header audit and sensitivity classification. TASK-051 qualifies the exact candidate and TASK-052 prepares the consumer handoff. The complete selected contract is the [observer contract](../contracts/observer.md).
+Status: Selected for EPIC-011 TASK-046; implemented by TASK-047–051. TASK-047 implements attribution, TASK-048 the opt-in projections and active filters, TASK-049 the change marker, TASK-050 the observer profile, peer check, client-header audit and sensitivity classification, and TASK-051 the reference caller's project ref, the skill guidance and the machine-readable help rows, with its package qualification recorded in [TESTING](../../TESTING.md#observer-qualification-task-051). TASK-052 prepares the consumer handoff. The complete selected contract is the [observer contract](../contracts/observer.md).
 
 ## Context
 

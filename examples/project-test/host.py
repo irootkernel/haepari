@@ -2,6 +2,7 @@
 """A project-owned caller; Haepari owns resource control and Job execution."""
 
 import argparse
+import ctypes
 import fcntl
 import hashlib
 import json
@@ -39,9 +40,91 @@ def save(path, value):
             os.unlink(temporary)
 
 
-def invoke(binary, *args, timeout=25):
+# The shared context-ref grammar (observer.md "Attribution"); elements are at most 256 bytes.
+_REF = re.compile(r"aq:[a-z][a-z0-9]{0,31}:[a-z][a-z0-9-]{0,31}:[A-Za-z0-9][A-Za-z0-9._-]{0,186}")
+_MAX_REFS = 16
+_MAX_CONTEXT_BYTES = 4096
+
+
+def _realpath(path):
+    """Canonicalize with libc realpath(3); os.path.realpath is not equivalent."""
+    libc = ctypes.CDLL(None, use_errno=True)
+    libc.realpath.restype = ctypes.c_char_p
+    buf = ctypes.create_string_buffer(1024)
+    if libc.realpath(path, buf) is None:
+        errno = ctypes.get_errno()
+        raise OSError(errno, os.strerror(errno))
+    return buf.value
+
+
+def project_ref():
+    """Return aq:git:repo:<sha256> for this project's Git repository, or None when unknown."""
     try:
-        result = subprocess.run([binary, *args], capture_output=True, text=True, timeout=timeout, check=False)
+        result = subprocess.run(["git", "-C", str(PROJECT), "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                                capture_output=True, timeout=5, check=False)
+        raw = result.stdout.rstrip(b"\n")
+        if result.returncode != 0 or not raw or b"\n" in raw:
+            return None
+        return "aq:git:repo:" + hashlib.sha256(_realpath(raw)).hexdigest()
+    except Exception:
+        return None
+
+
+def _valid_ref(value):
+    return isinstance(value, str) and len(value.encode()) <= 256 and _REF.fullmatch(value) is not None
+
+
+def _no_duplicate_keys(pairs):
+    keys = [key for key, _ in pairs]
+    if len(keys) != len(set(keys)):
+        raise ValueError("duplicate key")
+    return dict(pairs)
+
+
+def _no_constant(name):
+    raise ValueError(name)
+
+
+def _inherited_refs(raw):
+    """Apply the CLI's ambient rules to an inherited AQUARIUM_CONTEXT; return (refs, ignored_or_dropped)."""
+    if raw is None:
+        return [], False
+    if not raw or len(raw) > _MAX_CONTEXT_BYTES:
+        return [], True
+    try:
+        value = json.loads(raw.decode("utf-8"), object_pairs_hook=_no_duplicate_keys, parse_constant=_no_constant)
+    except (UnicodeError, ValueError, RecursionError):
+        return [], True
+    if not isinstance(value, dict) or type(value.get("v")) is not int or value["v"] != 1 or not isinstance(value.get("refs"), list):
+        return [], True
+    refs = [item for item in value["refs"] if _valid_ref(item)]
+    return refs, len(refs) != len(value["refs"])
+
+
+def carrier(ref, inherited_raw):
+    """Return the submit child's AQUARIUM_CONTEXT override and whether anything was dropped or ignored."""
+    if ref is None:
+        return None, False
+    inherited, flagged = _inherited_refs(inherited_raw)
+    merged = [ref]
+    for item in inherited:
+        if item in merged:
+            continue
+        if len(merged) >= _MAX_REFS:
+            flagged = True
+            continue
+        merged.append(item)
+    value = json.dumps({"v": 1, "refs": merged}, separators=(",", ":"))
+    while len(value.encode()) > _MAX_CONTEXT_BYTES:
+        merged.pop()
+        flagged = True
+        value = json.dumps({"v": 1, "refs": merged}, separators=(",", ":"))
+    return {"AQUARIUM_CONTEXT": value}, flagged
+
+
+def invoke(binary, *args, timeout=25, env=None):
+    try:
+        result = subprocess.run([binary, *args], capture_output=True, text=True, timeout=timeout, check=False, env=env)
     except subprocess.TimeoutExpired:
         raise Refusal("Haepari caller deadline expired; inspect the controller and reconnect with this original run directory, spec and key") from None
     if result.returncode < 0:
@@ -90,7 +173,7 @@ def prepare(run, args, installation):
     return record
 
 
-def execute(run, args, record, doctor):
+def execute(run, args, record, doctor, submit_env=None):
     if not isinstance(record, dict) or record.get("schema") != "haepari.project-run/v1":
         raise Refusal("saved run.json has an unsupported shape or schema; retain the original run directory and inspect its keys and specs")
     if any(record.get(key) != getattr(args, key) for key in ("resource", "suite", "mode")):
@@ -134,7 +217,8 @@ def execute(run, args, record, doctor):
                 raise Refusal("PREREQUISITE_UNAVAILABLE: " + "; ".join(g["message"] for g in doctor["gaps"]))
             entry["submission_started"] = True
             save(run / "run.json", record)
-        submitted, response = invoke(args.haepari, "submit", "--spec", str(path), "--request-key", entry["request_key"], "--json")
+        submitted, response = invoke(args.haepari, "submit", "--spec", str(path), "--request-key", entry["request_key"], "--json",
+                                     env=submit_env)
         if submitted or not response["ok"]:
             issue = response.get("error", {})
             guidance = ("correct the declaration and select a new empty run directory; retain this original run for inspection"
@@ -213,6 +297,11 @@ def main():
                 or any(not isinstance(gap, dict) or not isinstance(gap.get("message"), str)
                        for gap in doctor["gaps"])):
             raise Refusal("malformed Haepari doctor report; select a compatible CLI/controller and retain this original run directory")
+        extra, dropped = carrier(project_ref(), os.environb.get(b"AQUARIUM_CONTEXT"))
+        submit_env = None if extra is None else dict(os.environ, **extra)
+        if dropped:
+            print(f"project-test: AQUARIUM_CONTEXT entries were dropped or ignored; exported {len(json.loads(extra['AQUARIUM_CONTEXT'])['refs'])} refs",
+                  file=sys.stderr, flush=True)
         saved = run / "run.json"
         if saved.exists():
             try:
@@ -225,7 +314,7 @@ def main():
             if not doctor["ready"]:
                 raise Refusal("PREREQUISITE_UNAVAILABLE: " + "; ".join(g["message"] for g in doctor["gaps"]))
             record = prepare(run, args, doctor["installation_id"])
-        return execute(run, args, record, doctor)
+        return execute(run, args, record, doctor, submit_env)
 
 
 if __name__ == "__main__":

@@ -75,7 +75,7 @@ Two installation-local queues or advisory locks cannot exclude each other from t
 3. Bind the development resource to the same verified already-running VM identity and existing SSH prerequisites only within the authorized handover. Admit bounded development work through that development installation. Never submit to the paused shared resource, acquire the parent allocation recursively, or issue VM power/reset effects.
 4. Observe the original development Jobs to their actual terminal results and verify both consumer and native cleanup. Pause the development resource, recheck zero occupancy and absence of unresolved work, and only then resume the exact shared resource with fresh native fences. Keep the development resource paused while shared consumption resumes.
 
-Retain the original failed observations and identities if either side cannot prove return; do not let the other installation run the VM. TASK-041's local service observation does not qualify this physical handover. TASK-044 owns its due exact-candidate single-VM loop.
+Retain the original failed observations and identities if either side cannot prove return; do not let the other installation run the VM. TASK-041's local service observation does not qualify this physical handover. TASK-044 owns its due exact-candidate single-VM loop. For v0.1.2, TASK-051 used this procedure under the Master decision on UTM use, as interpreted by the Initiative CO (method A). Without cancelling any shared Job, it waited for the shared resource to drain, paused it, and ran the small single-VM release loop from an isolated development installation. It then resumed the shared resource and read back its original state; [TESTING.md](../TESTING.md#observer-qualification-task-051) records the results.
 
 ## Release candidate package (TASK-025)
 
@@ -160,7 +160,7 @@ Make operator changes outside jobs, such as OS updates or the stable versions of
 
 ## Update Haepari itself
 
-Pause admission or resources and drain/reconcile active work. Take a quiesced, consistent SQLite backup including the required WAL state through a supported backup method. Verify the new release's storage compatibility and installation identity. Apply the update without running two controllers. Startup migrations run under the exclusive controller lock. Preserve the prior backup and executable for documented recovery; a schema downgrade is not automatically supported.
+Pause admission or resources and drain/reconcile active work. Take a quiesced, consistent SQLite backup including the required WAL state through a supported backup method. Verify the new release's storage compatibility and installation identity. Apply the update without running two controllers. Startup migrations run under the exclusive controller lock. Preserve the prior backup and executable for documented recovery; a schema downgrade is not automatically supported. The first v0.1.2 controller start upgrades the store to schema 14, and the upgrade is one-way: v0.1.1 refuses the upgraded store, so restore the quiesced backup to return to v0.1.1.
 
 Haepari development uses a separate `HAEPARI_HOME`, socket, artifact area, and synthetic resources or a guest installation. Never test a candidate by replacing the stable controller managing its own VM campaign.
 
