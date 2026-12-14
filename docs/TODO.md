@@ -7,7 +7,6 @@ Design Revision 3.5: entries below are conditional engineering feedback, not ext
 ## Adopted execution dossiers
 
 - [VM operational feedback](TODO-VM-OPERATIONAL-READINESS.md#feedback-disposition): shared later-owner feedback retained for active EPIC-006/007. [EPIC-009](roadmap/EPIC-009.md), TASK-036–039 are `Completed` under their reduced core scope; the roadmap links their canonical outcomes. Retaining this dossier does not reopen excluded experiments or create another Epic acceptance gate.
-- [Cockpit observer contract](TODO-COCKPIT-OBSERVER-CONTRACT.md): Detailed SOT for EPIC-011 and TASK-046 through TASK-052, targeting Haepari v0.1.2. It records the approved attribution, read-projection, change-marker and observer-profile decisions and one open installation question. Identity and status remain on the canonical roadmap.
 
 ## Structural TODO candidates
 

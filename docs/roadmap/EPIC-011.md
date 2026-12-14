@@ -2,7 +2,7 @@
 
 Prepare Haepari v0.1.2 to tell a same-user observer which project occupies a shared resource or advisory lock and who is waiting, without status polling and without giving that observer any mutation.
 
-Identity, lifecycle status, order and actual prerequisites belong to the [canonical roadmap](../roadmap.md). Detailed SOT: [Cockpit observer contract](../TODO-COCKPIT-OBSERVER-CONTRACT.md). Canonical Outcomes: [observer contract](../contracts/observer.md), [ADR-0024](../architecture-decision-records/0024-observer-contract.md), and [verification criteria](../verification.md). All checkboxes below are future acceptance criteria; this registration executes none of them. TASK-046 defines the selected [observer contract](../contracts/observer.md), HP-REQ-088–093 and V73–V80 without changing historical traceability or accepted evidence.
+Identity, lifecycle status, order and actual prerequisites belong to the [canonical roadmap](../roadmap.md). Canonical Outcomes: [observer contract](../contracts/observer.md), [ADR-0024](../architecture-decision-records/0024-observer-contract.md), [consumer handoff](../handoffs/v0.1.2-observer-consumers.md), and [verification criteria](../verification.md). Unchecked boxes remain acceptance obligations, not execution claims. TASK-046 defines the selected [observer contract](../contracts/observer.md), HP-REQ-088–093 and V73–V80 without changing historical traceability or accepted evidence.
 
 ## TASK-046
 
@@ -167,8 +167,8 @@ Requirement coverage: HP-REQ-093.
 
 ## Epic acceptance
 
-- [ ] All seven Tasks meet their criteria with original, applicable evidence and affected documentation complete.
-- [ ] Attribution is optional, outside every identity digest and first-writer-wins, and requests without it behave as before.
-- [ ] An observer reads current occupancy and waiters in bounded pages and detects change without status polling.
-- [ ] The read subset is a published, peer-checked, read-only contract, and no mutation is remote-eligible.
-- [ ] Final Epic validation and Master's overall acceptance are recorded through the canonical roadmap. Commit, release and installation remain separate effects.
+- [x] All seven Tasks meet their criteria with original, applicable evidence and affected documentation complete.
+- [x] Attribution is optional, outside every identity digest and first-writer-wins, and requests without it behave as before.
+- [x] An observer reads current occupancy and waiters in bounded pages and detects change without status polling.
+- [x] The read subset is a published, peer-checked, read-only contract, and no mutation is remote-eligible.
+- [x] Final Epic validation and Master's overall acceptance are recorded through the canonical roadmap. Commit, release and installation remain separate effects.

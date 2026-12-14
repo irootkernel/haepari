@@ -9,7 +9,7 @@ The standard-library [`tools/validate_docs.py`](tools/validate_docs.py) checks t
 | Check | Result |
 | --- | --- |
 | UTF-8, code fences and JSON syntax | Passed |
-| Relative links and anchors (1128 links, GitHub-style anchors) | Passed |
+| Relative links and anchors (1083 links, GitHub-style anchors) | Passed |
 | Roadmap DAG and task titles | Passed; IDs, prerequisites and lifecycle statuses preserved |
 | Requirement–task–case traceability | Passed; mandatory/consumer-owned/deferred scopes are distinct |
 | Scope parser and invalid-reference regression tests | Passed through the offline qualification stage |
@@ -21,7 +21,7 @@ The standard-library [`tools/validate_docs.py`](tools/validate_docs.py) checks t
 | Product/VM tests and installed-service experiments | Not run by this documentation change |
 | Git staging, commit and publication | Not performed |
 
-**Roadmap DAG.** The graph is acyclic and no active task depends on a deferred task. The roadmap declares separate release endpoints: TASK-028 for v0.1.0, TASK-045 for v0.1.1 and TASK-052 for v0.1.2. Legacy single-release inputs without declarations retain the original TASK-028 endpoint rule; explicit declarations are validated rather than inferred from leaves. The longest prerequisite chain has 29 tasks. Historical real-UTM qualification (TASK-016/038) remains distinct from the v0.1.0 gate (TASK-027), the candidate-bound v0.1.1 gate (TASK-044) and the planned v0.1.2 gate (TASK-051). Their current prerequisite closure is TASK-027/028, TASK-044/045 and TASK-051/052. EPIC-010 is Completed; TASK-040 through TASK-045 are Completed. EPIC-011 and TASK-046 through TASK-052 are Planned. No historical acceptance is reopened and no new runtime observation is claimed.
+**Roadmap DAG.** The graph is acyclic and no active task depends on a deferred task. The roadmap declares separate release endpoints: TASK-028 for v0.1.0, TASK-045 for v0.1.1 and TASK-052 for v0.1.2. Legacy single-release inputs without declarations retain the original TASK-028 endpoint rule; explicit declarations are validated rather than inferred from leaves. The longest prerequisite chain has 29 tasks. Historical real-UTM qualification (TASK-016/038) remains distinct from the v0.1.0 gate (TASK-027), the candidate-bound v0.1.1 gate (TASK-044) and the v0.1.2 gate (TASK-051). Their current prerequisite closure is TASK-027/028, TASK-044/045 and TASK-051/052. EPIC-010 is Completed; TASK-040 through TASK-045 are Completed. EPIC-011 is Completed; TASK-046 through TASK-052 are Completed. No historical acceptance is reopened and no new runtime observation is claimed.
 
 **Traceability.** Every mandatory requirement has a mapped implementation owner and at least one mandatory case of its own; complete aggregate case coverage cannot hide an empty row. All 73 mandatory managed cases are referenced: the unchanged 58-case v0.1.0 set (V01–V24 and V32–V65), seven v0.1.1 cases (V66–V72) and eight selected v0.1.2 cases (V73–V80). Six consumer-owned requirements and seven consumer cases retain their IDs outside mandatory acceptance. Consumer-owned/deferred requirements cannot be owned by active Haepari tasks. Unclassified or duplicate IDs, duplicate traceability rows, missing requirement mappings and optional/deferred/unknown case references fail validation. Scope sections may be reordered and IDs need not be contiguous.
 
@@ -37,7 +37,7 @@ The standard-library [`tools/validate_docs.py`](tools/validate_docs.py) checks t
 | ADRs | 24 | 22 | 0 | 2 |
 | Verification cases | 100 | 73 | 7 | 20 |
 
-The package also holds 96 Markdown documents, 13 JSON design templates, nine unsent producer request drafts and one validation script. No runtime acceptance is inferred from these counts.
+The package also holds 95 Markdown documents, 13 JSON design templates, nine unsent producer request drafts and one validation script. No runtime acceptance is inferred from these counts.
 
 ## Limits of these checks
 

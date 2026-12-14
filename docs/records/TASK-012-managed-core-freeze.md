@@ -122,7 +122,7 @@ TASK-046 records this delta before implementation. It permits TASK-047 through T
 
 **Unchanged.** Existing error codes and exits, `haepari.job/v1` and `v2`, the result schemas, `haepari.envelope/v1`, `haepari.observer/v1`, protocol version 1, responses without an opt-in, stored bytes and every identity digest. Cursor formats change only by binding the new `active` filter, and cursors stay opaque. F2 and F3 are untouched.
 
-**Implementing revisions.** TASK-047 through TASK-051 implemented and qualified this delta in the exact commits below, following the revision table above. The Coordinator records TASK-052's own commit and the closeout commit in the Epic acceptance record.
+**Implementing revisions.** TASK-047 through TASK-052 implemented, qualified and handed off this delta in the exact commits below, following the revision table above. A commit cannot cite itself, so the Epic closeout commit is recorded in the Coordinator's evidence reply to Gul's Handoff; the Initiative coordinator may also record it in Gul's INIT-05 log, which Gul owns.
 
 | Exact revision | Work | Contract delta or evidence role |
 | --- | --- | --- |
@@ -131,3 +131,4 @@ TASK-046 records this delta before implementation. It permits TASK-047 through T
 | `01487fcaf95c34194ea19e795cf2485f61cd72a2` | Add the controller-wide change marker (TASK-049) | `GET /v1/changes/wait`, envelope operation `changes.wait`, `controller-observation/v1` and CLI `changes wait`, with the counted-commit rule of the [ADR-0024 amendment](../architecture-decision-records/0024-observer-contract.md#amendment-2026-12-11-d-co-12). Job wait and follow are unchanged. |
 | `2b3c22dbe90c547ca71cd2727bd085419c3e4219` | Publish the observer profile and enforce peer ownership (TASK-050) | `GET /aquarium/v1/describe` and `GET /aquarium/v1/operations`, served bare; `observer-profile/v1`; the archived `observer/` files; the client-header audit file. Conformance tightening: darwin refuses different-UID peers. |
 | `96b044a42ef5fd65fe2dea0447c73875fe2f9a22` | Qualify the observer release candidate (TASK-051) | The appended v0.1.2 machine-help rows and the `changes wait` entry in the top-level usage line; the reference caller's project ref through `AQUARIUM_CONTEXT`; the paired-skill guidance; standalone package qualification. No wire delta. |
+| `18d4912d90b8a69563ff62628c52648c73cc4b8a` | Deliver the observer consumer handoff (TASK-052) | No wire delta; the [consumer handoff](../handoffs/v0.1.2-observer-consumers.md) and the [ADR-0024 decision record](../architecture-decision-records/0024-observer-contract.md#decision-record). |
