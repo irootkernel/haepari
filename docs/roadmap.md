@@ -104,8 +104,8 @@ EPIC-009 Canonical Outcomes: [owned runner and collection contract](architecture
 | [TASK-048](roadmap/EPIC-011.md#task-048) | Expose attribution and active filters in read projections | TASK-047 | Active | Completed |
 | [TASK-049](roadmap/EPIC-011.md#task-049) | Implement the controller-wide change marker | TASK-046 | Active | Completed |
 | [TASK-050](roadmap/EPIC-011.md#task-050) | Publish the observer profile and enforce peer ownership | TASK-048, TASK-049 | Active | Completed |
-| [TASK-051](roadmap/EPIC-011.md#task-051) | Qualify observer compatibility, migration and the release candidate | TASK-050 | Active | Planned |
-| [TASK-052](roadmap/EPIC-011.md#task-052) | Deliver the observer consumer handoff | TASK-051 | Active | Planned |
+| [TASK-051](roadmap/EPIC-011.md#task-051) | Qualify observer compatibility, migration and the release candidate | TASK-050 | Active | Completed |
+| [TASK-052](roadmap/EPIC-011.md#task-052) | Deliver the observer consumer handoff | TASK-051 | Active | Completed |
 
 Release endpoint v0.1.0: TASK-028.
 Release endpoint v0.1.1: TASK-045.
@@ -119,7 +119,7 @@ EPIC-010 Canonical Outcomes: [home and relocation contract](contracts/home-and-r
 
 ## v0.1.2 cockpit observer contract
 
-EPIC-011 is planned work with [Detailed SOT](TODO-COCKPIT-OBSERVER-CONTRACT.md). It adds optional attribution on Job admissions and lock requests, bounded reads of current state, a controller-wide blocking change marker and a published read-only observer profile for a same-user peer. TASK-046 records the contract decisions and each additive delta to the frozen F1 surface before any implementation; the frozen Job, result and envelope schemas do not change. Every mutation stays local-only. TASK-052 ends at a complete consumer handoff before Haepari v0.1.2 publication; consumer adoption and any installed-controller change are outside Epic acceptance. Which installation an observer binds (Q7) is answered by D52 of the shared interface set: production Gul registers the system installation read-only by its root and pinned `installation_id`, while all development and testing use isolated installations. Upgrading or restarting the system controller stays outside this Epic. The Detailed SOT records the answer, and TASK-052 restates it in the consumer handoff.
+EPIC-011 is planned work with [Detailed SOT](TODO-COCKPIT-OBSERVER-CONTRACT.md). It adds optional attribution on Job admissions and lock requests, bounded reads of current state, a controller-wide blocking change marker and a published read-only observer profile for a same-user peer. TASK-046 records the contract decisions and each additive delta to the frozen F1 surface before any implementation; the frozen Job, result and envelope schemas do not change. Every mutation stays local-only. TASK-052 ends at a complete consumer handoff before Haepari v0.1.2 publication; consumer adoption and any installed-controller change are outside Epic acceptance. Which installation an observer binds (Q7) is answered by D52 of the shared interface set: production Gul registers the system installation read-only by its root and pinned `installation_id`, while all development and testing use isolated installations. Upgrading or restarting the system controller stays outside this Epic. [ADR-0024](architecture-decision-records/0024-observer-contract.md#decision-record) records the answer, and the [consumer handoff](handoffs/v0.1.2-observer-consumers.md#5-installation-binding-and-q7) restates it.
 
 ## Contract freeze gates
 

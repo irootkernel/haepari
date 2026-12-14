@@ -1,6 +1,6 @@
 # External change requests
 
-Status: request list for other repositories, Design Revision 3.4 (2026-09-28). Nothing here has been applied to those repositories. Each owner reviews the request, allocates its own IDs and records accepted work in its own roadmap. This file records what Haepari's managed-first design needs from other projects and why; it is not an authority over them.
+Status: request list for other repositories, Design Revision 3.4 (2026-09-28). Nothing here has been applied to those repositories. Each owner reviews the request, allocates its own IDs and records accepted work in its own roadmap. This file records what Haepari's managed-first design needs from other projects and why; it is not an authority over them. EPIC-011 note (2026-12-15): §4 lists the observer-consumer requests that Haepari:TASK-052 prepared; none has been sent.
 
 Order:
 
@@ -242,5 +242,13 @@ It does not supply the deferred external-lease capabilities.
 
 ## 3. Not requested
 
-- Haepari requests no direct change from the other producers. Their VM adoption drafts are sent by Aquarium in its own order.
+- Apart from §4, Haepari requests no direct change from the other producers. Their VM adoption drafts are sent by Aquarium in its own order.
 - Haepari does not schedule individual provider calls. It only offers the review-level advisory lock.
+
+## 4. Observer consumers (Haepari v0.1.2)
+
+Haepari:TASK-052 prepared these requests in the [observer consumer handoff](handoffs/v0.1.2-observer-consumers.md), which holds their only text. None has been sent. The Haepari Epic coordinator delivers the handoff's location to Gul with the authorized reply to Gul's Handoff; the Initiative coordinator decides whether and how the Mulgae and wrapper requests are dispatched. Each change and its acceptance belong to the consumer.
+
+- **Gul (INIT-05 E27).** Changes and facts G-01..G-27 for Gul:E27-T1..T5, including the enveloped change marker (G-01), the capability-gated opt-ins (G-02, G-03) and the answer to E26-FB-001 (G-17): [handoff §11](handoffs/v0.1.2-observer-consumers.md#11-request-to-gul-init-05-e27).
+- **Mulgae (Mulgae:EPIC-022).** Lock-attribution inputs M-01..M-15 for Mulgae:TASK-117..119, including the destination limits (M-03) and the replay boundary (M-05): [handoff §12](handoffs/v0.1.2-observer-consumers.md#12-request-to-mulgae-mulgaeepic-022).
+- **Project wrappers.** The `AQUARIUM_CONTEXT` carrier rules W-01..W-09, with Haepari's reference caller as the worked example: [handoff §13](handoffs/v0.1.2-observer-consumers.md#13-request-to-project-wrappers).

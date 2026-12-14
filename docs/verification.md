@@ -163,7 +163,7 @@ These v0.1.1 cases are selected contracts, not executions. TASK-040 owns their d
 
 ### v0.1.2 observer cases
 
-These v0.1.2 cases are selected contracts, not executions. TASK-046 owns their definition and mapping, and the [observer contract](contracts/observer.md) holds the detailed assertions. Their delivery observations belong to TASK-047 through TASK-052 and do not qualify a future official artifact. V01–V72 and their accepted historical evidence are unchanged.
+TASK-046 selected these v0.1.2 cases and owns their definition and mapping, and the [observer contract](contracts/observer.md) holds the detailed assertions. TASK-047 through TASK-051 supplied their executions, recorded in [TESTING](../TESTING.md), and V80 is the source-backed review of the [observer consumer handoff](handoffs/v0.1.2-observer-consumers.md) that TASK-052 prepared. These observations qualify the v0.1.2 candidate only, not a future official artifact. V01–V72 and their accepted historical evidence are unchanged.
 
 | Case | Scenario | Required invariant |
 | --- | --- | --- |

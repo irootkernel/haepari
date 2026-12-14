@@ -133,17 +133,17 @@ Requirement coverage: HP-REQ-092.
 
 #### Implement
 
-- [ ] Integrate the selected attribution, projection, change-marker and peer-ownership fixtures into the existing test layers, and exercise the packaged binary outside its checkout.
-- [ ] Update the reference caller, the paired skill and the affected operator and developer documentation before candidate review, and append the recorded machine-help entries.
+- [x] Integrate the selected attribution, projection, change-marker and peer-ownership fixtures into the existing test layers, and exercise the packaged binary outside its checkout.
+- [x] Update the reference caller, the paired skill and the affected operator and developer documentation before candidate review, and append the recorded machine-help entries.
 
 #### Verify
 
-- [ ] Run the focused and required common gates, storage compatibility from the prior schema, and both client/controller version combinations.
-- [ ] Qualify the exact package's small already-running single-VM release loop under its own execution envelope. Do not repeat the historical full campaign or introduce VM power experiments.
+- [x] Run the focused and required common gates, storage compatibility from the prior schema, and both client/controller version combinations.
+- [x] Qualify the exact package's small already-running single-VM release loop under its own execution envelope. Do not repeat the historical full campaign or introduce VM power experiments.
 
 #### Done when
 
-- [ ] Package, compatibility, migration and required local/VM observations are bound to the exact candidate, with remaining limits explicit.
+- [x] Package, compatibility, migration and required local/VM observations are bound to the exact candidate, with remaining limits explicit.
 
 ## TASK-052
 
@@ -153,17 +153,17 @@ Requirement coverage: HP-REQ-093.
 
 #### Implement
 
-- [ ] Prepare the producer packet for the observer contract: immutable identities, capabilities, the published profile documents, protocol examples, known limits and the installation-binding rule.
-- [ ] Prepare the consumer requests for Mulgae, project wrappers and Gul, and identify every consumer change as consumer-owned work.
-- [ ] Separate candidate evidence from the official artifact checks still due after publication, and record the answer to the open installation question if Master has given it.
+- [x] Prepare the producer packet for the observer contract: immutable identities, capabilities, the published profile documents, protocol examples, known limits and the installation-binding rule.
+- [x] Prepare the consumer requests for Mulgae, project wrappers and Gul, and identify every consumer change as consumer-owned work.
+- [x] Separate candidate evidence from the official artifact checks still due after publication, and record the answer to the open installation question if Master has given it.
 
 #### Do not
 
-- [ ] Do not change another repository, select or operate an installed controller for a consumer, send a message without instruction, or claim consumer acceptance or publication from producer evidence.
+- [x] Do not change another repository, select or operate an installed controller for a consumer, send a message without instruction, or claim consumer acceptance or publication from producer evidence.
 
 #### Done when
 
-- [ ] Consumers can adopt attribution and observation from the handoff alone before Haepari v0.1.2 publication. Actual consumer adoption is not a Task or Epic completion criterion.
+- [x] Consumers can adopt attribution and observation from the handoff alone before Haepari v0.1.2 publication. Actual consumer adoption is not a Task or Epic completion criterion.
 
 ## Epic acceptance
 

@@ -105,7 +105,7 @@ Main released the F1 documentation delta on 2026-10-17. F2 implements that diagn
 
 TASK-046 records this delta before implementation. It permits TASK-047 through TASK-050 to implement and test the selected [observer contract](../contracts/observer.md); it is not their acceptance or a v0.1.2 release decision. [ADR-0024](../architecture-decision-records/0024-observer-contract.md) records the rationale.
 
-**Approval basis.** Master's approved decisions in the [Detailed SOT](../TODO-COCKPIT-OBSERVER-CONTRACT.md) (2026-11-29: Q1–Q6 and D7–D16); the Initiative CO's approval, under Master's delegation, of EPIC-011 execution plan Rev B (decision D-CO-01 of 2026-12-10, the plan approval only); and the EPIC-011 execution envelope.
+**Approval basis.** Master's approved decisions in the [ADR-0024 decision record](../architecture-decision-records/0024-observer-contract.md#decision-record) (2026-11-29: Q1–Q6 and D7–D16); the Initiative CO's approval, under Master's delegation, of EPIC-011 execution plan Rev B (decision D-CO-01 of 2026-12-10, the plan approval only); and the EPIC-011 execution envelope.
 
 **Additive.** Each item is capability-gated and inert unless a caller uses it:
 
@@ -122,4 +122,12 @@ TASK-046 records this delta before implementation. It permits TASK-047 through T
 
 **Unchanged.** Existing error codes and exits, `haepari.job/v1` and `v2`, the result schemas, `haepari.envelope/v1`, `haepari.observer/v1`, protocol version 1, responses without an opt-in, stored bytes and every identity digest. Cursor formats change only by binding the new `active` filter, and cursors stay opaque. F2 and F3 are untouched.
 
-**Implementing revisions.** TASK-052 appends a table here for TASK-047 through TASK-051, with each exact commit, its Task and its contract delta or "no wire delta", following the revision table above. The Coordinator records TASK-052's own commit and the closeout commit in the Epic acceptance record.
+**Implementing revisions.** TASK-047 through TASK-051 implemented and qualified this delta in the exact commits below, following the revision table above. The Coordinator records TASK-052's own commit and the closeout commit in the Epic acceptance record.
+
+| Exact revision | Work | Contract delta or evidence role |
+| --- | --- | --- |
+| `f19dc2a1fc37a4ab00a5a9bdaf756a1fcee673ab` | Record attribution on admissions and lock requests (TASK-047) | Optional capability-gated `context_refs` on `POST /v1/jobs` and `POST /v1/locks/acquire`, outside every digest, receipt and request key, with first-writer-wins replay; `attribution/v1`; CLI `--context-ref` and the CLI-only `AQUARIUM_CONTEXT` read; the `POST /v1/jobs` read-limit allowance of 8,192 bytes; private store schema 14 `context-refs-v14`, a one-way upgrade. Unopted responses and stored bytes are unchanged. |
+| `ef5b46f5604801f97ccbad953176989bc45e1ade` | Expose attribution and active filters in read projections (TASK-048) | Opt-in `attribution=1` (`suite`, `context_refs`) and `active=1` with filter-bound cursors; `observer-reads/v1`; CLI `--attribution` and `--active`. No wire delta for unopted callers. The legacy `queue_position` query is index-forced, and the indexes are re-ensured on every open. |
+| `01487fcaf95c34194ea19e795cf2485f61cd72a2` | Add the controller-wide change marker (TASK-049) | `GET /v1/changes/wait`, envelope operation `changes.wait`, `controller-observation/v1` and CLI `changes wait`, with the counted-commit rule of the [ADR-0024 amendment](../architecture-decision-records/0024-observer-contract.md#amendment-2026-12-11-d-co-12). Job wait and follow are unchanged. |
+| `2b3c22dbe90c547ca71cd2727bd085419c3e4219` | Publish the observer profile and enforce peer ownership (TASK-050) | `GET /aquarium/v1/describe` and `GET /aquarium/v1/operations`, served bare; `observer-profile/v1`; the archived `observer/` files; the client-header audit file. Conformance tightening: darwin refuses different-UID peers. |
+| `96b044a42ef5fd65fe2dea0447c73875fe2f9a22` | Qualify the observer release candidate (TASK-051) | The appended v0.1.2 machine-help rows and the `changes wait` entry in the top-level usage line; the reference caller's project ref through `AQUARIUM_CONTEXT`; the paired-skill guidance; standalone package qualification. No wire delta. |

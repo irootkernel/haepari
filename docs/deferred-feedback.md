@@ -77,7 +77,7 @@ This document owns small follow-up checks intentionally postponed from current w
 ## DF-014: Periodic clock-discontinuity diagnostics
 
 - **Disposition:** Pre-existing behavior recorded by TASK-049 under D-CO-17; the change marker itself is complete. No current correctness or release obligation is deferred.
-- **Owner:** Haepari maintainer, with TASK-049 owning the [change marker](contracts/observer.md#change-marker) and TASK-052 carrying the behavior to the consumer handoff.
+- **Owner:** Haepari maintainer, with TASK-049 owning the [change marker](contracts/observer.md#change-marker) and the [consumer handoff](handoffs/v0.1.2-observer-consumers.md#11-request-to-gul-init-05-e27) carrying the behavior to Gul (G-16).
 - **Reason:** Periodic reconciliation runs once per second. For an interrupted local Job that is reconciling while the wall clock is behind a phase time it recorded, it commits a Job revision and a `clock_discontinuity` event, then stops. The mutation key includes the recovery digest, which that commit changes, so the next pass commits again until the clock passes the recorded time. Each commit is visible, so the marker advances about once per second per such Job. A consumer that checks for wake storms sees this as real progress.
 - **Re-entry condition:** Before relying on a no-storm bound during a backward clock step, or when a consumer reports repeated advances from one reconciling Job, consider recording the diagnostic once per recorded phase time instead of once per pass.
 - **Verification if selected:** With an isolated fixture whose recorded phase time is ahead of the clock, expect one `clock_discontinuity` event for that time, an unchanged marker on later passes, and the existing blocked recovery and Job identity.
@@ -89,6 +89,31 @@ This document owns small follow-up checks intentionally postponed from current w
 - **Reason:** The full mode installs a test LaunchAgent and drives launchd TERM/KILL reattachment, and only that mode runs `relocation_package.py`. TASK-051's qualification authority excluded any LaunchAgent change, so neither leg ran, and package-level relocation with context refs is not observed. Source-level relocation preservation of `managed_context_refs` remains covered by TASK-047's integration tests.
 - **Re-entry condition:** Before v0.1.2 publication, release QA runs `release_package.py` in full mode, including `relocation_package.py`, on the exact release candidate under release authority.
 - **Verification if selected:** The full mode exits 0 with its scoped-HOME audit clean and the relocation fixture passing, including a Job and a lock request that carry context refs.
+
+## DF-016: Intermittent integration and e2e test failures
+
+- **Disposition:** Pre-existing timing flakes, recorded by TASK-052 from the EPIC-011 gates; no observer behavior is involved. In TASK-047's first `make test-int`, the `prepare-deadline` case of `Task019NativeManual` failed; run alternately, it failed on base `d3ab478` in 2 of 8 runs and on the TASK-047 candidate in 3 of 8, each with the same missing setup marker. In the same run `Task008CancellationController` failed once (`owned workload termination is unproven`) and then passed three focused repeats ([TESTING](../TESTING.md#attribution-on-admissions-and-lock-requests)). In TASK-050's full `make test`, the `setup-signal` case of `tests/e2e/test_manual_cli.py` failed once in 82 e2e cases, and a full `make test-e2e` rerun passed 82 of 82. None of the three failed in TASK-051's full `make test`.
+- **Owner:** Haepari maintainer, with TASK-019 owning the manual preparation observation and TASK-008 owning cancellation.
+- **Reason:** `Task019NativeManual` races its 3-second prepare budget, and the other two cases depend on process timing. None is tied to an EPIC-011 change.
+- **Rerun rule:** In a gate run, including the EPIC-011 closeout `make test`, a failure of one of these three cases is rerun once, for the failed suite only, and both outcomes are recorded. A second failure of the same case, or a failure of any other case, fails the gate.
+- **Re-entry condition:** When one of these cases fails twice in a row in a gate run, or recurs outside a gate, investigate its timing dependency.
+- **Verification if selected:** Run the affected suite repeatedly on an idle and on a loaded host and expect no failure in, for example, 20 runs each.
+
+## DF-017: Skill cancel guidance predates the absence-aware policy
+
+- **Disposition:** Stale packaged guidance, found in the TASK-051 review and recorded by TASK-052. The "Cancel and recover" guidance of `skill/use-haepari/SKILL.md` says a cancelled Job's final verdict is "usually CANCELLED (exit 4)". Under the [approved recovery policy](contracts/managed-transitions.md#epic-009-approved-recovery-delta-task-036), a running cancel that stops a `haepari.job/v2` workload before it writes its required output settles INCOMPLETE with `required_output_absent` and exit 3, because missing evidence never produces CANCELLED. TASK-051's VM loop observed exactly that ([TESTING](../TESTING.md#observer-qualification-task-051)). The product and the contract are correct.
+- **Owner:** Haepari maintainer, with the next release QA.
+- **Reason:** The skill is a packaged archive member. The v0.1.2 candidate was qualified with its current bytes, so EPIC-011 does not change it.
+- **Re-entry condition:** In the next release that may change packaged members, or earlier if a skill-guided caller misreports a running cancel.
+- **Verification if selected:** The skill's cancel guidance agrees with the [absence-aware admissions](contracts/cli-and-jobs.md#versioned-absence-aware-admissions-task-036) and the recovery policy for a running cancel without its required output, and the release package check covers the new skill bytes.
+
+## DF-018: Release build depends on the checkout path
+
+- **Disposition:** Reproducibility limit found by the TASK-051 build gate and recorded by TASK-052. `build/build.sh` passes `$(pwd)/build/macos/Info.plist` to the external linker through `-extldflags` and does not use `-trimpath`, so the absolute checkout path is embedded in the binary. The same commit built from a scratch checkout gave a different `haepari` sha256 from the canonical checkout's build, and the gate was rerun in the canonical checkout.
+- **Owner:** Haepari maintainer, with the v0.1.2 release QA.
+- **Reason:** Changing `build/` is a build-input change that would void the qualified v0.1.2 candidate. The equivalence rule for the final EPIC-011 build instead requires the same host and checkout path ([consumer handoff](handoffs/v0.1.2-observer-consumers.md#2-identity-and-build-rule-k5-1)).
+- **Re-entry condition:** Before a release whose binary must be reproducible from any checkout path, or when a consumer needs to rebuild a published artifact.
+- **Verification if selected:** Build one clean commit from two different absolute checkout paths with the pinned toolchain and expect identical `haepari` sha256 values, or record which remaining input differs.
 
 Master approved the original TASK-016 deferrals on 2026-10-05. On 2026-10-12, Design Revision 3.5 removed DF-001–003 from TASK-027 obligations and kept DF-004 optional under [ADR-0020](architecture-decision-records/0020-local-development-scope.md). All four are unobserved optional hardening, not passing evidence or v0.1.0 blockers. Their historical TASK-016 acceptance and uncertainty are unchanged.
 

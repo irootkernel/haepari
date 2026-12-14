@@ -9,7 +9,7 @@ The standard-library [`tools/validate_docs.py`](tools/validate_docs.py) checks t
 | Check | Result |
 | --- | --- |
 | UTF-8, code fences and JSON syntax | Passed |
-| Relative links and anchors (996 links, GitHub-style anchors) | Passed |
+| Relative links and anchors (1128 links, GitHub-style anchors) | Passed |
 | Roadmap DAG and task titles | Passed; IDs, prerequisites and lifecycle statuses preserved |
 | Requirement–task–case traceability | Passed; mandatory/consumer-owned/deferred scopes are distinct |
 | Scope parser and invalid-reference regression tests | Passed through the offline qualification stage |
@@ -37,7 +37,7 @@ The standard-library [`tools/validate_docs.py`](tools/validate_docs.py) checks t
 | ADRs | 24 | 22 | 0 | 2 |
 | Verification cases | 100 | 73 | 7 | 20 |
 
-The package also holds 95 Markdown documents, 13 JSON design templates, nine unsent producer request drafts and one validation script. No runtime acceptance is inferred from these counts.
+The package also holds 96 Markdown documents, 13 JSON design templates, nine unsent producer request drafts and one validation script. No runtime acceptance is inferred from these counts.
 
 ## Limits of these checks
 
@@ -123,7 +123,7 @@ This historical comparison is against commit `91a874d` (Design Revision 3.2). It
 
 **Planned upgrade coverage.** EPIC-010 will qualify v0.1.0-to-v0.1.1 compatibility and installation-preserving relocation. Actual host migration remains outside Epic acceptance and waits for Aquarium v0.1.24 official adoption. Historical records about the absence of a public predecessor retain their original candidate scope.
 
-**Planned observer coverage.** EPIC-011 will define and qualify optional attribution, bounded current-state reads, the controller-wide change marker and the read-only observer profile for v0.1.2. TASK-046 assigned HP-REQ-088–093, ADR-0024 and V73–V80 and added the [observer contract](contracts/observer.md), so the requirement, ADR, case and document counts above include them. Implementation and qualification remain with TASK-047 through TASK-052. Consumer adoption and any installed-controller change remain outside Epic acceptance.
+**Observer coverage.** EPIC-011 defines and qualifies optional attribution, bounded current-state reads, the controller-wide change marker and the read-only observer profile for v0.1.2. TASK-046 assigned HP-REQ-088–093, ADR-0024 and V73–V80 and added the [observer contract](contracts/observer.md), so the requirement, ADR, case and document counts above include them. TASK-047 through TASK-051 implemented and qualified them, and TASK-052 added the [observer consumer handoff](handoffs/v0.1.2-observer-consumers.md). Consumer adoption and any installed-controller change remain outside Epic acceptance.
 
 **Owner decisions** are recorded in [review disposition](review-disposition.md#owner-decisions-2026-09-28) and [its Revision 3.3 section](review-disposition.md#owner-decisions-2026-09-28-revision-33).
 

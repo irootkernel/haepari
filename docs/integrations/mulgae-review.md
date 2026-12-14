@@ -32,7 +32,7 @@ The [lock contract](../contracts/locks.md) defines the commands, expiry and exit
 - **Haepari unavailable.** Mulgae decides the behavior. The recommendation is a clear failure with an explicit user override.
 - **Optional safeguards.** Mulgae-internal account slots and a retry after a rate limit remain optional; they cover direct calls.
 
-The requested Mulgae changes are in [external requests](../to-external.md) §2.1.
+The requested Mulgae changes are in [external requests](../to-external.md) §2.1. Lock attribution for Haepari v0.1.2 is in its §4 and in the [observer consumer handoff](../handoffs/v0.1.2-observer-consumers.md#12-request-to-mulgae-mulgaeepic-022).
 
 ## Acceptance separation
 

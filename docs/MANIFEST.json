@@ -4,7 +4,7 @@
   "revision_date": "2026-10-12",
   "status": "implementation in progress; no product acceptance or release claimed",
   "counts": {
-    "package_files_excluding_manifest": 111,
+    "package_files_excluding_manifest": 112,
     "requirements": {
       "total": 93,
       "active": 70,
@@ -32,15 +32,15 @@
       "consumer_owned": 7,
       "deferred_external": 20
     },
-    "markdown_documents": 95,
+    "markdown_documents": 96,
     "json_templates": 13,
     "producer_request_drafts": 9
   },
   "files": [
     {
       "path": "README.md",
-      "bytes": 22793,
-      "sha256": "2b41f126872e77ba59f15d07abafe14737d4309a8013e6dd887f4c5da1036cc1"
+      "bytes": 23157,
+      "sha256": "bf8c764b2208d67dbd99ccc5b15cf9f4efd930b7ed1799b6fe6dd2effd6bfe54"
     },
     {
       "path": "REVISION-NOTES.md",
@@ -49,8 +49,8 @@
     },
     {
       "path": "TODO-COCKPIT-OBSERVER-CONTRACT.md",
-      "bytes": 38142,
-      "sha256": "04c77f5d2a73fd7ea4bc5704f097642692d9c839892b23e72b30eeb1fd50051f"
+      "bytes": 38426,
+      "sha256": "e096d7e78d68bb22e5e8fcdb8adb7523a7528f94021c963b68d0c4f15916b93a"
     },
     {
       "path": "TODO-VM-OPERATIONAL-READINESS.md",
@@ -184,8 +184,8 @@
     },
     {
       "path": "architecture-decision-records/0024-observer-contract.md",
-      "bytes": 7138,
-      "sha256": "af3af2c9aa03574c4649533668d2ac6865b62949b41e6cf1ce26ccf2afc0d698"
+      "bytes": 12029,
+      "sha256": "2d56d6d5fc7dd308445edde5893198568b80d2082baa65406ca884b9ea807e21"
     },
     {
       "path": "architecture-decision-records/README.md",
@@ -199,8 +199,8 @@
     },
     {
       "path": "checks.json",
-      "bytes": 2147,
-      "sha256": "72920287510ccb4608d938310346e1e0eb85753e2429d2ceafe33dfed11b5ff1"
+      "bytes": 2148,
+      "sha256": "855bdb586d4e6d16f3bf1b3c3df4361ce10d80586f89be56d0fb8f4a88da58f8"
     },
     {
       "path": "contracts/artifact-and-profile.md",
@@ -239,8 +239,8 @@
     },
     {
       "path": "contracts/observer.md",
-      "bytes": 54213,
-      "sha256": "54034ab7cd8527834c23909bed8537485021189a14f8f5af4278d1657f3abc55"
+      "bytes": 55137,
+      "sha256": "b7fa4f737946883c30831495af3b353e8dd311233e2be353640da8b229dd51a1"
     },
     {
       "path": "contracts/resource-and-runner.md",
@@ -249,8 +249,8 @@
     },
     {
       "path": "deferred-feedback.md",
-      "bytes": 22534,
-      "sha256": "8e78df149dc3be7fbe0149abf892f5a44da4d6062ee1d14b222ce66762c8a2fa"
+      "bytes": 26982,
+      "sha256": "b1dc983b795e496946e55fe8ecb9cf139a68b762e6688ba1fb7af0bae35a8641"
     },
     {
       "path": "examples/Makefile.example",
@@ -329,8 +329,8 @@
     },
     {
       "path": "handoffs/README.md",
-      "bytes": 1457,
-      "sha256": "fdf7559780fcd93326ffa3d015f8406183d481cd4376c0c9d8597182a2b86578"
+      "bytes": 1706,
+      "sha256": "a140d8185bc4c61909b5b1e34625811f09912d1f986cb1b055a2e7f9b390fd43"
     },
     {
       "path": "handoffs/haepari-to-aquarium.md",
@@ -353,19 +353,24 @@
       "sha256": "4ad1a9602b3dee2d7468d93873b4003c65813829dbf9875e7db4dfd5ce801f69"
     },
     {
+      "path": "handoffs/v0.1.2-observer-consumers.md",
+      "bytes": 58167,
+      "sha256": "c955d2cc294768e9f85dbb0ec3450202cd569a98ba4d9d21c6f053c22fcd71f9"
+    },
+    {
       "path": "integrations/mulgae-review.md",
-      "bytes": 3843,
-      "sha256": "86dfb251dc8dbf5b97e108fe0bbfd642ff7c1898eef2300167a0363b287a755b"
+      "bytes": 4011,
+      "sha256": "4fa58c7988a26a2e3ce59499ce033ae79856351953af3457c05ab0e0aeb9c11b"
     },
     {
       "path": "operations.md",
-      "bytes": 68197,
-      "sha256": "096c8e32cc16ed7d654805bfc42e7185a5f49924720e5bf915cbef64a00add9a"
+      "bytes": 69105,
+      "sha256": "439f4a7a73e9726c3dcc9bb99fe349f8d35ae627a6542a4e90a54884714b7847"
     },
     {
       "path": "package-validation.md",
-      "bytes": 10207,
-      "sha256": "b67d4255716bdefb63914f8362d5ba2ee93d7e2fe89b461ec7299b0c4fa03b81"
+      "bytes": 10275,
+      "sha256": "6d02528bb16b4cfa77e86e5133369a5eff8750ff282558bffae616c672f7a4c7"
     },
     {
       "path": "records/TASK-004-macos-supervision.md",
@@ -374,8 +379,8 @@
     },
     {
       "path": "records/TASK-012-managed-core-freeze.md",
-      "bytes": 28301,
-      "sha256": "6b5ef6d7a7d18654a916cebc03b1c7227c3f7f0f455551fd03f363ab6ddcbcb8"
+      "bytes": 30385,
+      "sha256": "d8e7ab936d70b51a6ceaff8afbc627d83d83efb02e0325f215f2fab30253c6b5"
     },
     {
       "path": "records/TASK-013-utm-host-control.md",
@@ -464,8 +469,8 @@
     },
     {
       "path": "roadmap.md",
-      "bytes": 22196,
-      "sha256": "e72862091fc354c7eb54bcc9ba9fa0d15f3efc1af688bf2bd8bda8614977b701"
+      "bytes": 22326,
+      "sha256": "da7f27503444a7721d5703e03cb72bee92dd4f90d943e79406accc90372aa911"
     },
     {
       "path": "roadmap/EPIC-001.md",
@@ -520,7 +525,7 @@
     {
       "path": "roadmap/EPIC-011.md",
       "bytes": 9502,
-      "sha256": "a60e2cd05134e352b613cd1d75b07f6b44ca22f9342f0b175cc21ba971a4a784"
+      "sha256": "7ce1a2349becead43062fad198fa3a7e840b46c0633657a6c070a6f314c8fac9"
     },
     {
       "path": "rollout-requests/01-podway.md",
@@ -574,8 +579,8 @@
     },
     {
       "path": "to-external.md",
-      "bytes": 25000,
-      "sha256": "6afebdb41445bc1afdad335a31f4bf40e5e1d68b66f59b34614d02436e32884d"
+      "bytes": 26367,
+      "sha256": "3eb1511cb8c5b7d2e560db7dd498bd7d23ea38eec2d0fa8e9647599aa9ae3010"
     },
     {
       "path": "tools/validate_docs.py",
@@ -589,8 +594,8 @@
     },
     {
       "path": "verification.md",
-      "bytes": 38424,
-      "sha256": "ec1ed7e491d43004620c559f600d60915210ead68db35852dfb2e7ae275e8031"
+      "bytes": 38597,
+      "sha256": "0533334612b6dc9d3eaa98c5d1d837fb1f9654596e2fddfaeda1735829d1d8ad"
     }
   ]
 }
