@@ -6,9 +6,6 @@ providers:
   grok:
     model: "grok-4.7"
     reasoning_effort: "medium"
-  codex:
-    model: "gpt-5.6-sol"
-    reasoning_effort: "medium"
 roles:
   logic: {enabled: true, primary_provider: "zcode"}
   security: {enabled: true, primary_provider: "zcode"}

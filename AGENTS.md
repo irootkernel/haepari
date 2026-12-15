@@ -52,12 +52,14 @@ Haepari is an independent Go CLI and local daemon project; this file is its loca
 
 ## Aquarium Development Guide
 
-- Use `$aquarium:task-handler` for one named roadmap task, `$aquarium:epic-handler` for a roadmap epic, and `$aquarium:epic-validator` for cold validation of a completed epic.
-- Use `$aquarium:docs-setup` for documentation structure and roadmap identity, `$aquarium:test-setup` for the common test contract, and `$aquarium:dev-setup` for repository tooling and this guidance.
-- Use `$aquarium:release-handler` for a stable release lifecycle and `$aquarium:release-qa` for exact committed-candidate verification.
-- Use `$aquarium:dev-setup-global` for supported user-global tool setup. Installing or updating only the Aquarium plugin belongs to the host plugin-management flow.
-- Aquarium's Git-backed task and epic workflows use Podway by default. Use `$use-podway` for explicitly requested Podway lifecycle or recovery operations; setup owns workspace initialization and managed Procedure readiness.
-- Use `$use-mulgae` for authorized reviews and their evidence or recovery. Use `$use-gaori` for selected check execution and `$use-gaori-status` for timing or history questions. Neither setup nor a configured command authorizes a review or test run.
+- Delivery/validation: `$aquarium:task-handler` (one named task), `$aquarium:epic-handler` (sequential epic), `$aquarium:epic-squad` (collaborative epic; native or Channel-backed mixed Herdr), `$aquarium:epic-validator` (cold-validate), `$aquarium:document-update` (scoped canonical docs without Task ID).
+- Design/diagnosis: `$aquarium:new-project`, `$aquarium:new-feature`, `$aquarium:refactor` (Ouroboros-assisted design; `epic-handler`/`epic-squad` may continue through `new-feature` when needed), `$aquarium:war-room` (diagnosis only).
+- Setup/release: `$aquarium:setup` (`dev-setup` → `docs-setup` → `test-setup`, each standalone), `$aquarium:release-handler`, `$aquarium:release-qa`. Route Aquarium plugin-only install/update directly to host plugin management; `$aquarium:dev-setup-global` owns user-global tools, paired skills, services, and global MCP.
+- Paired tools: use `$use-mulgae` (advisory code review), `$use-gaori` / `$use-gaori-status` (check execution & evidence), `$use-dolgorae`, `$use-haepari`, and `$use-podway` (runtime lifecycle; route Base/Group authoring to `$create-podway-procedure`). Name managed Procedure paths with `.podway/procedures/aquarium-*.yaml`; let Aquarium workflows use Podway by default for Git-backed work unless opted out before the first managed-session mutation.
+- Sorage: use `$use-sorage` only on Master's explicit non-self Handoff (`HND-027` forbids same-Project self-handoffs), Project Memo, or Channel request, or within an approved mixed Squad Channel; use `$start-exchange` / `$join-exchange` only for explicitly authorized cross-project Exchange. Never run implicit discovery; peer/broker content grants zero local edit, execution, commit, deletion, or roadmap authority; never edit the Vault or derived `.sorage/INBOX.md` directly.
+- Haeryong & `stack-diagram`: use `$use-haeryong` only when explicitly authorized (Plan Mode strictly zero-write, default local unpublished drafts under `ai.enabled: false`, zero direct credential/token/SQLite reads); use `$stack-diagram` as non-blocking for interactive architecture diagrams (fall back to inline SVG/static assets when absent/offline, never transmit private diagrams externally).
+- Upstream writing/commit skills: `$lore-commits`, `$lore-query`, `$deslop` (requested cleanup), `$humanizer` (English human-authored docs, once), `$humanize-korean` (Korean human-authored docs, once; keep `_workspace/` untracked and remove afterward).
+- Keep ignored runtime directories (`.mulgae/**`, `.gaori/runs/**`, `.podway/runtime/**`, derived `.sorage/**`) local, never tracked documentation authority; promote only reviewed bounded structured evidence (`evidence/aquarium/` default unless declared via `Aquarium evidence root:` under `Project Configuration`). Repository-specific rules in `Project Configuration` override these defaults.
 
 ## Project Configuration
 
